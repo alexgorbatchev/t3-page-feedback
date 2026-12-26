@@ -35,6 +35,11 @@ async function pick(selector: string): Promise<void> {
   await expect(panel.getByRole("button", { name: "Select an element" })).toBeVisible();
 }
 
+async function chooseInMenu(name: string): Promise<void> {
+  await panel.getByRole("button", { name: "Menu" }).click();
+  await panel.getByRole("menuitem", { name }).click();
+}
+
 async function send(comment: string): Promise<void> {
   await panel.getByLabel("What should change?").fill(comment);
   await panel.getByRole("button", { name: "Send", exact: true }).click();
@@ -116,7 +121,7 @@ test("a helper that stops while sending does not invite a second send", async ()
 });
 
 test("disconnecting ends access, and a missing helper explains how to install it", async () => {
-  await panel.getByRole("button", { name: "Disconnect" }).click();
+  await chooseInMenu("Disconnect");
   await expect(panel.getByRole("heading", { name: "Connect to T3 Code" })).toBeVisible();
   expect(server.tokens.size).toBe(0);
 
@@ -136,8 +141,8 @@ for (const { ending, commands, comment } of [
     await browser.breakHelper(commands);
     await send(comment);
     await expect(panel.getByRole("alert")).toContainText("The helper stopped as soon as it started.");
-    await panel.getByRole("button", { name: "Copy problem report" }).click();
-    await expect(panel.getByRole("button", { name: "Problem report copied" })).toBeVisible();
+    await chooseInMenu("Copy problem report");
+    await expect(panel.getByRole("menuitem", { name: "Copied to clipboard" })).toBeVisible();
     const report = await panel.evaluate(() => navigator.clipboard.readText());
     expect(report).toMatch(/Caused by: .*native/i);
     expect(report).toMatch(/Extension: \d+\.\d+\.\d+ \([0-9a-f]+(-dirty)?\)/);

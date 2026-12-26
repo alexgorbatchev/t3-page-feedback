@@ -43,7 +43,7 @@ export function SetupMessage({ phase, problem, onConnect, onRetry }: SetupMessag
       {(phase === "disconnected" || phase === "connecting") && (
         <PanelMessage
           title="Connect to T3 Code"
-          description="T3 Code opens in a new tab and asks you to approve access. Allow T3 Page Feedback to start and message threads."
+          description="T3 Code opens in a new tab and asks you to approve access. Allow this extension, T3 Page Feedback, to start and message threads."
         >
           <Stack gap="control" align="center">
             <Button loading={phase === "connecting"} onClick={onConnect}>

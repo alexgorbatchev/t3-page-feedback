@@ -104,7 +104,7 @@ export class HostClient implements IHostService {
     if (!this.#hasAnswered && cause !== undefined && CRASH_REASONS.has(cause)) {
       return new FeedbackError(
         "unreachable",
-        "The helper stopped as soon as it started. Copy the problem report below to pass on the details.",
+        "The helper stopped as soon as it started. Choose Copy problem report in the menu above to pass on the details.",
         { cause },
       );
     }

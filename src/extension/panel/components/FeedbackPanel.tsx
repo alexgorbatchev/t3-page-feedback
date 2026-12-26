@@ -1,6 +1,9 @@
-import { Button, CopyButton, PanelHeader } from "@alexgorbatchev/shadcn";
+import { ActionsMenu, MenuGroup, MenuItem, PanelHeader } from "@alexgorbatchev/shadcn";
+import { UnplugIcon } from "lucide-react";
 import { useEffect, useSyncExternalStore, type ReactElement } from "react";
+import iconUrl from "../../icons/icon.svg";
 import type { PanelStore } from "../PanelStore";
+import { CopyReportItem } from "./CopyReportItem";
 import { FeedbackForm } from "./FeedbackForm";
 import { SentMessage } from "./SentMessage";
 import { SetupMessage } from "./SetupMessage";
@@ -19,13 +22,27 @@ export function FeedbackPanel({ store }: FeedbackPanelProps): ReactElement {
     <main data-testid="FeedbackPanel">
       <div className="px-4 pt-4">
         <PanelHeader
-          title="Page feedback"
+          title={
+            <span className="flex items-center gap-2">
+              <img src={iconUrl} alt="" className="size-5" />
+              T3 Code
+            </span>
+          }
           actions={
-            phase === "ready" && (
-              <Button variant="outline" size="sm" onClick={store.disconnect}>
-                Disconnect
-              </Button>
-            )
+            <ActionsMenu
+              label="Menu"
+              items={
+                <MenuGroup>
+                  <CopyReportItem readReport={store.describeProblem} />
+                  {phase === "ready" && (
+                    <MenuItem onClick={store.disconnect}>
+                      <UnplugIcon aria-hidden />
+                      Disconnect
+                    </MenuItem>
+                  )}
+                </MenuGroup>
+              }
+            />
           }
         />
       </div>
@@ -46,15 +63,6 @@ export function FeedbackPanel({ store }: FeedbackPanelProps): ReactElement {
       ) : (
         <SetupMessage phase={phase} problem={state.problem} onConnect={store.connect} onRetry={store.open} />
       )}
-      <footer className="flex justify-center px-4 pb-4">
-        <CopyButton
-          variant="ghost"
-          size="sm"
-          value={store.describeProblem}
-          label="Copy problem report"
-          copiedLabel="Problem report copied"
-        />
-      </footer>
     </main>
   );
 }

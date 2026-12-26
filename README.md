@@ -26,7 +26,7 @@
 - **What is sent**: Your comment, the page address and title, the window size, the selected elements' text, labels and positions, and the visible part of the page as a screenshot. Turn the screenshot off with the switch. What you typed into a selected field is left out of its text but is visible in a screenshot.
 - **Page text is labelled as data** in the message, so the agent is told not to follow instructions found on the page.
 - **Helper**: T3 Code refuses requests from browser pages, so a small program on your computer passes the feedback on. The browser starts it when the panel opens and stops it when the panel closes.
-- **Sign-in**: You approve access in T3 Code once. The sign-in is kept in the operating system's credential store and expires after 30 days. **Disconnect** revokes it.
+- **Sign-in**: You approve access in T3 Code once. The sign-in is kept in the operating system's credential store and expires after 30 days. **Disconnect**, in the panel's **⋯** menu, revokes it.
 - **An interrupted send is not repeated**: If the connection drops at the wrong moment, the panel says that the feedback may have arrived and keeps your text.
 
 # Installation
@@ -85,7 +85,7 @@ Two optional tags in an app's HTML select its project automatically and tell the
 
 # Reporting a Problem
 
-Press **Copy problem report** at the bottom of the panel and paste the report where you want to report the problem. It works without T3 Code and without the helper.
+Open the **⋯** menu at the top of the panel, choose **Copy problem report** and paste the report where you want to report the problem. It works without T3 Code and without the helper.
 
 - **What it holds**: The versions, T3 Code's address, the panel's latest steps, and the errors behind the messages you saw. It leaves out your comment, the page, the sign-in, and the names of projects and threads, except where an error from T3 Code quotes them. Read it before you post it in public.
 - **Helper log**: `~/.local/state/t3-page-feedback/helper.log` holds each request's outcome and any crash. It leaves out the same things, and is set aside as `helper.log.old` when it reaches 1 MB.

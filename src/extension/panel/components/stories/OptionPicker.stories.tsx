@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { OptionPicker } from "../OptionPicker";
 import { fixture_projects } from "./fixtures";
 
@@ -27,7 +27,8 @@ const Default: Story = {
     await userEvent.click(await popup.findByRole("option", { name: "admin" }));
     await expect(args.onSelect).toHaveBeenCalledWith("project-admin");
     await userEvent.type(canvas.getByRole("combobox"), "zzz");
-    await expect(await popup.findByText("No project matches.")).toBeVisible();
+    const emptyText = await popup.findByText("No project matches.");
+    await waitFor(() => expect(emptyText).toBeVisible());
   },
 };
 

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { PanelStore } from "../../PanelStore";
 import { FeedbackPanel } from "../FeedbackPanel";
 import { createServices } from "./helpers";
@@ -15,9 +15,25 @@ const meta: Meta<typeof FeedbackPanel> = {
 export default meta;
 type Story = StoryObj<typeof FeedbackPanel>;
 
-const Default: Story = {
+export const Menu: Story = {
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole("button", { name: "Copy problem report" })).toBeEnabled();
+    const popup = within(document.body);
+    await canvas.findByRole("button", { name: "Connect" });
+    await userEvent.click(canvas.getByRole("button", { name: "Menu" }));
+    const copyItem = await popup.findByRole("menuitem", { name: "Copy problem report" });
+    await waitFor(() => expect(copyItem).toBeVisible());
+    await expect(popup.queryByRole("menuitem", { name: "Disconnect" })).not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(canvas.getByRole("button", { name: "Connect" }));
+    await canvas.findByLabelText("What should change?");
+    await userEvent.click(canvas.getByRole("button", { name: "Menu" }));
+    await userEvent.click(await popup.findByRole("menuitem", { name: "Disconnect" }));
+    await expect(await canvas.findByRole("heading", { name: "Connect to T3 Code" })).toBeVisible();
+  },
+};
+
+export const Sending: Story = {
+  play: async ({ canvas }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "Connect" }));
     await userEvent.type(await canvas.findByLabelText("What should change?"), "#1 is too small");
     await expect(canvas.getByLabelText("Project")).toHaveValue("shop");
@@ -30,5 +46,3 @@ const Default: Story = {
     await expect(await canvas.findByLabelText("Send to")).toHaveTextContent("Fix the cart total");
   },
 };
-
-export { Default as FeedbackPanel };
