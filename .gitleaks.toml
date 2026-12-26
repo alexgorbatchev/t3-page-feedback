@@ -9,4 +9,6 @@ targetRules = ["generic-api-key"]
 condition = "AND"
 paths = ['''^src/extension/manifest\.json$''']
 regexTarget = "match"
-regexes = ['''MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAud68IbqgiJUqmevN4\+5gN5YDmB2bIxVwdOHc2UspinQz\+HcZ\+bgaD3Q59T8A\+j9xBUcPnoZjIyxZDCj4Hhw2g8s5e19zEVRDaxYf9zEHsS33xurkyWkB0GaVPkZ6QHFdkZqiMck7JSezZPZpUezlsXUI8q\+4hxVYA/lYxR2zyllKF\+nEoWnXIDqDhBjTlcuXmTJqBWgxlwMs8eqPQmgYnsxyC4/3obkxyoYH4vBg\+khoeNggFF6dYpTIraKzecuaI31L7GAk4/BN9Sf/ejNWs0ZtoabpxRUj\+JwCbVmZgSBAObgnC4nJACQ3UMFeMms5Ll1/r4tc9FMg8mVBxx7mAQIDAQAB''']
+regexes = [
+  '''MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAud68IbqgiJUqmevN4\+5gN5YDmB2bIxVwdOHc2UspinQz\+HcZ\+bgaD3Q59T8A\+j9xBUcPnoZjIyxZDCj4Hhw2g8s5e19zEVRDaxYf9zEHsS33xurkyWkB0GaVPkZ6QHFdkZqiMck7JSezZPZpUezlsXUI8q\+4hxVYA/lYxR2zyllKF\+nEoWnXIDqDhBjTlcuXmTJqBWgxlwMs8eqPQmgYnsxyC4/3obkxyoYH4vBg\+khoeNggFF6dYpTIraKzecuaI31L7GAk4/BN9Sf/ejNWs0ZtoabpxRUj\+JwCbVmZgSBAObgnC4nJACQ3UMFeMms5Ll1/r4tc9FMg8mVBxx7mAQIDAQAB''',
+]
