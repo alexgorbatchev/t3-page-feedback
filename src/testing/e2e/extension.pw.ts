@@ -184,6 +184,13 @@ test("picking works inside a dialog and can be abandoned", async () => {
   expect(await page.evaluate("document.querySelector('dialog').open")).toBe(false);
 });
 
+test("a page that cannot be read says whether pressing the button would help", async () => {
+  await page.goto("chrome://version");
+  await expect(panel.getByRole("alert")).toContainText("Extensions cannot read this page");
+  await page.goto(app.url.href.replace("127.0.0.1", "localhost"));
+  await expect(panel.getByRole("alert")).toContainText("This page is not available yet. Press");
+});
+
 test("a draft survives a visit to another tab and a page reload", async () => {
   await pick("h1");
   await panel.getByLabel("What should change?").fill("Half a thought");

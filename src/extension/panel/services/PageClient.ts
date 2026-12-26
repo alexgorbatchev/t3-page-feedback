@@ -5,6 +5,8 @@ import type { PageCommand, PageDetails } from "../../page/types";
 import type { IPageListener, IPageService } from "../IPanelServices";
 
 const PAGE_SCRIPT = "page.js";
+/** Part of what Chrome says about a page that pressing the toolbar button would open up. No press helps with other pages. */
+const MISSING_ACCESS = "must request permission";
 const DATA_URL_PREFIX = "data:image/png;base64,";
 
 /** Reaches the page in one tab, using the access Chrome grants when the toolbar button is pressed. */
@@ -88,9 +90,12 @@ export class PageClient implements IPageService {
     await chrome.scripting
       .executeScript({ target: { tabId: this.tabId }, files: [PAGE_SCRIPT] })
       .catch((error: unknown) => {
+        const isUnasked = error instanceof Error && error.message.includes(MISSING_ACCESS);
         throw new FeedbackError(
           "page-blocked",
-          "This page is not available yet. Press the T3 Page Feedback button in the toolbar while the page is open.",
+          isUnasked
+            ? "This page is not available yet. Press the T3 Page Feedback button in the toolbar while the page is open."
+            : "Extensions cannot read this page, such as the browser's own settings. Open the app or site you want to comment on, then press the T3 Page Feedback button there.",
           { cause: error },
         );
       });
