@@ -11,8 +11,8 @@ import {
 import type { Feedback, HostRequest, HostStatus, Project, SentFeedback, Thread } from "../../../protocol/types";
 import type { IHostService } from "../IPanelServices";
 
-/** Chrome's own words for a helper it could start. Every other reason means that the helper is not registered properly. */
-const EXITED = "Native host has exited.";
+/** What Chrome says about a helper that it started. Every other reason means that the helper is not registered properly. */
+const CRASH_REASONS = new Set(["Native host has exited.", "Error when communicating with the native messaging host."]);
 
 type WithoutId<Request> = Request extends unknown ? Omit<Request, "id"> : never;
 type Pending = PromiseWithResolvers<unknown> & { readonly method: HostRequest["method"] };
@@ -88,7 +88,7 @@ export class HostClient implements IHostService {
   }
 
   #describeLoss(method: HostRequest["method"], cause: string | undefined): FeedbackError {
-    if (!this.#hasAnswered && cause === EXITED) {
+    if (!this.#hasAnswered && cause !== undefined && CRASH_REASONS.has(cause)) {
       return new FeedbackError(
         "unreachable",
         "The helper stopped as soon as it started. Copy the problem report below to pass on the details.",

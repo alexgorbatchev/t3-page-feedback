@@ -120,19 +120,25 @@ test("disconnecting ends access, and a missing helper explains how to install it
   await expect(panel.getByRole("heading", { name: "Set up the helper" })).toBeVisible();
 });
 
-test("a helper that cannot run is not called missing, and the report says what happened", async () => {
-  await browser.allowClipboardRead();
-  await browser.breakHelper();
-  await send("Secret plans");
-  await expect(panel.getByRole("alert")).toContainText("The helper stopped as soon as it started.");
-  await panel.getByRole("button", { name: "Copy problem report" }).click();
-  await expect(panel.getByRole("button", { name: "Problem report copied" })).toBeVisible();
-  const report = await panel.evaluate(() => navigator.clipboard.readText());
-  expect(report).toContain("Native host has exited.");
-  expect(report).toMatch(/Extension: \d+\.\d+\.\d+ \([0-9a-f]+(-dirty)?\)/);
-  expect(report).toContain("describeLoss");
-  expect(report).not.toContain("Secret plans");
-});
+for (const { ending, commands, comment } of [
+  { ending: "ends at once", commands: "sleep 0.2; exit 1", comment: "Secret plans" },
+  // Longer than a pipe holds, so the browser is still writing when the helper gives up.
+  { ending: "stops reading", commands: "exec 0<&-; sleep 1", comment: "Secret plans ".repeat(20_000) },
+]) {
+  test(`a helper that ${ending} is not called missing, and the report says what happened`, async () => {
+    await browser.allowClipboardRead();
+    await browser.breakHelper(commands);
+    await send(comment);
+    await expect(panel.getByRole("alert")).toContainText("The helper stopped as soon as it started.");
+    await panel.getByRole("button", { name: "Copy problem report" }).click();
+    await expect(panel.getByRole("button", { name: "Problem report copied" })).toBeVisible();
+    const report = await panel.evaluate(() => navigator.clipboard.readText());
+    expect(report).toMatch(/Caused by: .*native/i);
+    expect(report).toMatch(/Extension: \d+\.\d+\.\d+ \([0-9a-f]+(-dirty)?\)/);
+    expect(report).toContain("describeLoss");
+    expect(report).not.toContain("Secret plans");
+  });
+}
 
 test("picking identifies elements without using them", async () => {
   await page.locator("#note").fill("private words");

@@ -134,9 +134,9 @@ export class ExtensionBrowser {
     await Bun.spawn(["pkill", "-9", "-f", `${HELPER_SOURCE} ${this.endpoint}$`]).exited;
   }
 
-  /** Leaves a helper that the browser can start but that ends at once. */
-  async breakHelper(): Promise<void> {
-    await Bun.write(join(this.profile, "helper"), "#!/bin/sh\nexit 1\n");
+  /** Leaves a helper that the browser can start but that only runs these shell commands. */
+  async breakHelper(commands: string): Promise<void> {
+    await Bun.write(join(this.profile, "helper"), `#!/bin/sh\n${commands}\n`);
     await this.stopHelper();
   }
 
