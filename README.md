@@ -39,7 +39,7 @@ curl -fsSL https://github.com/alexgorbatchev/t3-page-feedback/releases/latest/do
 ~/.local/share/t3-page-feedback/t3-page-feedback install
 ```
 
-`install` registers the helper with the browsers it finds and prints the extension's folder. Then add the extension:
+`install` finds the browsers you have used, asks about each one, and prints the extension's folder. Run it again to change your answers. Then add the extension in each browser you chose:
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Choose **Load unpacked** and select the printed folder. In the macOS file dialog, press `Cmd+Shift+G` to paste its path.

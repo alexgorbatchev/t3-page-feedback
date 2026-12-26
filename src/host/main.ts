@@ -1,4 +1,5 @@
 import { homedir } from "node:os";
+import { createInterface } from "node:readline/promises";
 import { describeError } from "../protocol/describeError";
 import { VERSION } from "../version";
 import { getConfigPath, readEndpoint } from "./config";
@@ -15,6 +16,17 @@ async function openInBrowser(url: URL): Promise<void> {
   // Standard output carries the browser's messages, so nothing else may write to it.
   const exitCode = await Bun.spawn([command, url.href], { stdout: "ignore", stderr: "ignore" }).exited;
   if (exitCode !== 0) throw new Error(`${command} could not open the sign-in page.`);
+}
+
+async function ask(question: string): Promise<boolean> {
+  // A script cannot answer, and it ran the command to register the helper.
+  if (!process.stdin.isTTY) return true;
+  const terminal = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return !/^\s*n/i.test(await terminal.question(`${question} [Y/n] `));
+  } finally {
+    terminal.close();
+  }
 }
 
 async function serve(): Promise<void> {
@@ -45,6 +57,7 @@ try {
     home: homedir(),
     platform: process.platform,
     print: (line) => console.log(line),
+    ask,
   });
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);

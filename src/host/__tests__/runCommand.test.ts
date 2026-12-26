@@ -8,6 +8,8 @@ import { runCommand } from "../runCommand";
 
 let home: string;
 let lines: string[];
+let questions: string[];
+let refused: string[];
 
 function run(args: readonly string[]): Promise<number> {
   return runCommand(args, {
@@ -15,24 +17,32 @@ function run(args: readonly string[]): Promise<number> {
     home,
     platform: "linux",
     print: (line) => lines.push(line),
+    ask: async (question) => {
+      questions.push(question);
+      return !refused.some((name) => question.includes(name));
+    },
   });
 }
 
 beforeEach(async () => {
   home = await mkdtemp(join(tmpdir(), "t3-page-feedback-"));
   lines = [];
+  questions = [];
+  refused = [];
 });
 
 afterEach(() => rm(home, { recursive: true, force: true }));
 
 describe("install", () => {
-  test("registers the helper only with browsers that are present, then removes it", async () => {
-    await mkdir(join(home, ".config/chromium"), { recursive: true });
+  test("registers the helper only with browsers that have been used, then removes it", async () => {
+    // Other apps leave a folder like this for browsers that are not installed.
+    await mkdir(join(home, ".config/microsoft-edge/NativeMessagingHosts"), { recursive: true });
+    await Bun.write(join(home, ".config/chromium/Local State"), "{}");
     const manifestPath = join(home, ".config/chromium/NativeMessagingHosts", `${NATIVE_HOST_NAME}.json`);
 
     expect(await run(["install"])).toBe(0);
     expect(lines).toEqual([
-      `Registered: ${manifestPath}`,
+      "Registered: Chromium",
       "T3 Code address: http://127.0.0.1:3773/mcp",
       "Extension folder: /opt/extension",
     ]);
@@ -46,12 +56,28 @@ describe("install", () => {
 
     lines = [];
     expect(await run(["uninstall"])).toBe(0);
-    expect(lines).toEqual([`Removed: ${manifestPath}`]);
+    expect(lines).toEqual(["Removed: Chromium"]);
     expect(await Bun.file(manifestPath).exists()).toBe(false);
   });
 
+  test("leaves a refused browser alone, and removes what an earlier run registered there", async () => {
+    await Bun.write(join(home, ".config/chromium/Local State"), "{}");
+    await Bun.write(join(home, ".config/vivaldi/Local State"), "{}");
+    await run(["install"]);
+    refused = ["Chromium"];
+    lines = [];
+    expect(await run(["install"])).toBe(0);
+    expect(questions.slice(2)).toEqual(["Use T3 Page Feedback in Chromium?", "Use T3 Page Feedback in Vivaldi?"]);
+    expect(lines.slice(0, 2)).toEqual(["Removed: Chromium", "Registered: Vivaldi"]);
+
+    refused = ["Chromium", "Vivaldi"];
+    lines = [];
+    expect(await run(["install"])).toBe(0);
+    expect(lines).toEqual(["Removed: Vivaldi"]);
+  });
+
   test("keeps a chosen address for the next run", async () => {
-    await mkdir(join(home, ".config/chromium"), { recursive: true });
+    await Bun.write(join(home, ".config/chromium/Local State"), "{}");
     await run(["install", "--endpoint", "https://t3.example.com/mcp"]);
     expect(await readEndpoint(join(home, ".config/t3-page-feedback/config.json"))).toBe("https://t3.example.com/mcp");
   });
