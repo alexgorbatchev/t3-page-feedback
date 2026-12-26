@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.66.1-noble
+    timeout-minutes: 15
+    env:
+      BUN_VERSION: 1.5.0
+      STORYBOOK_DISABLE_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ env.BUN_VERSION }}-${{ hashFiles('bun.lock') }}
+      - name: Install pinned Bun without system unzip
+        run: |
+          npm install --global --prefix "$HOME/.bun" "bun@$BUN_VERSION"
+          echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: just setup
+      - run: just fmt-check lint typecheck unused
+      - name: Test what a pull request can affect
+        if: github.event_name == 'pull_request'
+        run: just test-affected "origin/$GITHUB_BASE_REF"
+      - name: Test everything
+        if: github.event_name == 'push'
+        run: just test

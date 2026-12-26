@@ -1,0 +1,10 @@
+@import "tailwindcss" source(".");
+@import "@alexgorbatchev/shadcn/theme.css";
+@import "@alexgorbatchev/shadcn/fonts.css";
+@import "@alexgorbatchev/shadcn/sources/core.css";
+
+/* Chrome gives the body of extension pages its own font and shrinks it to 75%. */
+body {
+  font-family: var(--ag-font);
+  font-size: 1rem;
+}

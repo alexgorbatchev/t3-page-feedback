@@ -1,0 +1,12 @@
+[test]
+root = "src"
+coverage = true
+coverageSkipTestFiles = true
+coverageReporter = ["text"]
+coverageThreshold = { lines = 0.9, functions = 0.9 }
+coveragePathIgnorePatterns = [
+  "**/__tests__/**",
+  "**/stories/**",
+  "src/host/main.ts",
+  "src/host/SystemCredentialStore.ts",
+]

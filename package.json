@@ -1,0 +1,51 @@
+{
+  "name": "t3-page-feedback",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Send corrections from any web page to a T3 Code thread.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alexgorbatchev/t3-page-feedback.git"
+  },
+  "type": "module",
+  "dependencies": {
+    "@alexgorbatchev/shadcn": "github:alexgorbatchev/shadcn#d6658c5bc069dd825de0ea27c7b9571ffd7eed9f",
+    "@base-ui/react": "1.10.0",
+    "@base-ui/utils": "0.6.0",
+    "@fontsource-variable/jetbrains-mono": "^6.0.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "tailwind-merge": "^3.7.3",
+    "tw-animate-css": "^1.5.0",
+    "usehooks-ts": "^3.1.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@alexgorbatchev/storybook-test-runner-bun": "1.1.6",
+    "@alexgorbatchev/typescript-ai-policy": "github:alexgorbatchev/typescript-ai-policy#328fd205baeeca93fa08bc94693ef8ef39b1041c",
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@playwright/test": "1.66.1",
+    "@storybook/react-vite": "^11.1.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/bun": "^1.5.0",
+    "@types/chrome": "^0.3.10",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@typescript/native": "npm:typescript@^7.1.2",
+    "bun-plugin-tailwind": "^0.1.2",
+    "monocart-coverage-reports": "2.13.2",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "playwright": "1.66.1",
+    "storybook": "^11.1.0",
+    "tailwindcss": "^4.3.5",
+    "ts-unused": "github:alexgorbatchev/ts-unused#9b2bb29d2ab3f9e354f13c7186b76ae0321e740c",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vite": "^8.4.6"
+  }
+}

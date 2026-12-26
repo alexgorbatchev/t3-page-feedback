@@ -1,0 +1,147 @@
+import {
+  Button,
+  ErrorAlert,
+  Field,
+  FieldDescription,
+  FieldLabel,
+  OptionSelect,
+  Stack,
+  Switch,
+  Textarea,
+  type OptionSelectOption,
+} from "@alexgorbatchev/shadcn";
+import { MousePointerClickIcon, SendIcon } from "lucide-react";
+import { useId, type ReactElement } from "react";
+import type { Destination } from "../../feedback/types";
+import type { ActionHandler, NumberHandler, TextHandler } from "../../types";
+import type { PanelState } from "../types";
+import { ElementList } from "./ElementList";
+import { ProjectPicker } from "./ProjectPicker";
+
+type FlagHandler = (value: boolean) => void;
+type DestinationHandler = (destination: Destination) => void;
+
+export type FeedbackFormProps = {
+  readonly state: PanelState;
+  readonly onCommentChange: TextHandler;
+  readonly onTogglePicking: ActionHandler;
+  readonly onRemoveElement: NumberHandler;
+  readonly onScreenshotChange: FlagHandler;
+  readonly onProjectSelect: TextHandler;
+  readonly onDestinationSelect: DestinationHandler;
+  readonly onSend: ActionHandler;
+};
+
+/** T3 Code generates thread IDs as UUIDs, so this cannot be mistaken for one. */
+const NEW_THREAD_VALUE = "new";
+
+function explainSendBlock(state: PanelState): string | undefined {
+  if (state.comment.trim() === "") return "Describe the problem first";
+  if (state.projectId === null) return "Choose a project first";
+  return state.threads === null ? "Finding open threads" : undefined;
+}
+
+export function FeedbackForm({
+  state,
+  onCommentChange,
+  onTogglePicking,
+  onRemoveElement,
+  onScreenshotChange,
+  onProjectSelect,
+  onDestinationSelect,
+  onSend,
+}: FeedbackFormProps): ReactElement {
+  const id = useId();
+  const isSending = state.phase === "sending";
+  const { destination, threads } = state;
+  const destinations: OptionSelectOption[] = [
+    { value: NEW_THREAD_VALUE, label: "New thread" },
+    ...(threads ?? []).map((thread) => ({ value: thread.id, label: thread.title })),
+  ];
+  return (
+    <form
+      data-testid="FeedbackForm"
+      className="p-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSend();
+      }}
+    >
+      <Stack gap="field">
+        <Field>
+          <FieldLabel htmlFor={`${id}-comment`}>What should change?</FieldLabel>
+          <Textarea
+            id={`${id}-comment`}
+            bounded
+            autoFocus
+            value={state.comment}
+            disabled={isSending}
+            placeholder="Refer to selected elements as #1, #2"
+            onChange={(event) => onCommentChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }}
+          />
+        </Field>
+        <Stack gap="control">
+          <Button type="button" variant="outline" fullWidth disabled={isSending} onClick={onTogglePicking}>
+            <MousePointerClickIcon aria-hidden data-icon="inline-start" />
+            {state.isPicking ? "Cancel selection" : "Select an element"}
+          </Button>
+          {state.elements.length > 0 && (
+            <ElementList elements={state.elements} isDisabled={isSending} onRemove={onRemoveElement} />
+          )}
+        </Stack>
+        <Field orientation="horizontal">
+          <Switch
+            id={`${id}-screenshot`}
+            checked={state.hasScreenshot}
+            disabled={isSending}
+            onCheckedChange={onScreenshotChange}
+          />
+          <FieldLabel htmlFor={`${id}-screenshot`}>Attach a screenshot of the page</FieldLabel>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={`${id}-project`}>Project</FieldLabel>
+          <ProjectPicker
+            id={`${id}-project`}
+            projects={state.projects}
+            projectId={state.projectId}
+            isDisabled={isSending}
+            onSelect={onProjectSelect}
+          />
+        </Field>
+        {state.projectId !== null && (
+          <Field>
+            <FieldLabel htmlFor={`${id}-destination`}>Send to</FieldLabel>
+            <OptionSelect
+              id={`${id}-destination`}
+              width="full"
+              options={destinations}
+              value={destination.kind === "thread" ? destination.threadId : NEW_THREAD_VALUE}
+              disabled={isSending || threads === null}
+              aria-describedby={`${id}-destination-help`}
+              onValueChange={(value) =>
+                onDestinationSelect(value === NEW_THREAD_VALUE ? { kind: "new" } : { kind: "thread", threadId: value })
+              }
+            />
+            <FieldDescription id={`${id}-destination-help`}>
+              {threads === null
+                ? "Finding open threads"
+                : destination.kind === "thread"
+                  ? "A busy thread gets this when it can take it."
+                  : "Starts working as soon as you send."}
+            </FieldDescription>
+          </Field>
+        )}
+        {state.problem !== null && <ErrorAlert title="That did not work">{state.problem}</ErrorAlert>}
+        <Button type="submit" fullWidth loading={isSending} disabledReason={explainSendBlock(state)}>
+          <SendIcon aria-hidden data-icon="inline-start" />
+          Send
+        </Button>
+      </Stack>
+    </form>
+  );
+}

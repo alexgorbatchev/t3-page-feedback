@@ -1,0 +1,41 @@
+import type { Feedback, HostStatus, Project, SentFeedback, Thread } from "../../protocol/types";
+import type { SiteMemory } from "../feedback/types";
+import type { PageDetails, PageElement } from "../page/types";
+
+export interface IHostService {
+  readStatus(): Promise<HostStatus>;
+  connect(): Promise<void>;
+  disconnect(): Promise<void>;
+  listProjects(): Promise<Project[]>;
+  listThreads(projectId: string): Promise<Thread[]>;
+  send(feedback: Feedback): Promise<SentFeedback>;
+}
+
+export interface IPageListener {
+  onPicked(element: PageElement): void;
+  onPickingEnded(): void;
+  /** The tab finished loading another page, so its markers are gone. */
+  onNavigated(): void;
+}
+
+export interface IPageService {
+  listen(listener: IPageListener): void;
+  readDetails(): Promise<PageDetails>;
+  startPicking(): Promise<void>;
+  stopPicking(): Promise<void>;
+  removeMarker(number: number): Promise<void>;
+  clearMarkers(): Promise<void>;
+  /** Base64 PNG bytes of the visible part of the page. */
+  capture(): Promise<string>;
+}
+
+export interface IMemoryService {
+  read(origin: string): Promise<SiteMemory>;
+  write(origin: string, memory: SiteMemory): Promise<void>;
+}
+
+export interface IPanelServices {
+  readonly host: IHostService;
+  readonly page: IPageService;
+  readonly memory: IMemoryService;
+}

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="t3-feedback:project" content="acme/shop" />
+    <meta name="t3-feedback:commit" content="0123abc" />
+    <title>Your cart</title>
+    <style>
+      body {
+        font: 16px/1.5 system-ui;
+        margin: 40px;
+        max-width: 640px;
+      }
+      li {
+        display: flex;
+        justify-content: space-between;
+        padding: 12px 0;
+        border-bottom: 1px solid #ddd;
+      }
+      ul {
+        padding: 0;
+      }
+      button {
+        font: inherit;
+        padding: 8px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Your cart</h1>
+    <ul>
+      <li><span>Green running shoes</span><b>$89.00</b></li>
+      <li><span>Wool socks</span><b>$12.00</b></li>
+    </ul>
+    <p data-testid="total">
+      Total: $0.00
+      <script>
+        window.isScriptText = true;
+      </script>
+    </p>
+    <label for="note">Note</label>
+    <textarea id="note" placeholder="Anything we should know?"></textarea>
+    <p><button aria-label="Check out">Pay</button> <button id="help">Help</button></p>
+    <shop-badge></shop-badge>
+    <dialog><p>Are you sure?</p></dialog>
+    <script>
+      window.pressCount = 0;
+      for (const button of document.querySelectorAll("button")) {
+        button.addEventListener("click", () => window.pressCount++);
+        button.addEventListener("pointerdown", () => window.pressCount++);
+      }
+      document.querySelector("shop-badge").attachShadow({ mode: "open" }).innerHTML = "<p>Free <i>returns</i></p>";
+    </script>
+  </body>
+</html>

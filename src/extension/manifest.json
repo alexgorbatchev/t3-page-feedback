@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "T3 Page Feedback",
+  "description": "Point at something on a page and send the correction to a T3 Code thread.",
+  "version": "0.1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAud68IbqgiJUqmevN4+5gN5YDmB2bIxVwdOHc2UspinQz+HcZ+bgaD3Q59T8A+j9xBUcPnoZjIyxZDCj4Hhw2g8s5e19zEVRDaxYf9zEHsS33xurkyWkB0GaVPkZ6QHFdkZqiMck7JSezZPZpUezlsXUI8q+4hxVYA/lYxR2zyllKF+nEoWnXIDqDhBjTlcuXmTJqBWgxlwMs8eqPQmgYnsxyC4/3obkxyoYH4vBg+khoeNggFF6dYpTIraKzecuaI31L7GAk4/BN9Sf/ejNWs0ZtoabpxRUj+JwCbVmZgSBAObgnC4nJACQ3UMFeMms5Ll1/r4tc9FMg8mVBxx7mAQIDAQAB",
+  "minimum_chrome_version": "120",
+  "permissions": ["activeTab", "nativeMessaging", "scripting", "sidePanel", "storage"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "Send feedback on this page" },
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Alt+Shift+F" },
+      "description": "Send feedback on this page"
+    }
+  }
+}

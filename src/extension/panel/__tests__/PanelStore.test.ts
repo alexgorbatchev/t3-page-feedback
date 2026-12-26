@@ -1,0 +1,184 @@
+import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { FeedbackError } from "../../../protocol/FeedbackError";
+import type { Feedback, Thread } from "../../../protocol/types";
+import { createServices } from "../components/stories/helpers";
+import type { IPanelServices } from "../IPanelServices";
+import { PanelStore } from "../PanelStore";
+
+type Rejection = () => Promise<never>;
+
+let sent: Feedback[];
+let services: IPanelServices;
+let store: PanelStore;
+
+function createStore(changes: Partial<IPanelServices["host"]> = {}): PanelStore {
+  return new PanelStore({ ...services, host: { ...services.host, ...changes } });
+}
+
+function rejecting(code: FeedbackError["code"]): Rejection {
+  return async () => {
+    throw new FeedbackError(code, `Failed: ${code}`);
+  };
+}
+
+beforeEach(async () => {
+  sent = [];
+  services = createServices((feedback) => sent.push(feedback));
+  await services.host.connect();
+  store = createStore();
+});
+
+describe("opening", () => {
+  test("chooses the app's project and a new thread on a first visit", async () => {
+    const listener = mock();
+    const unsubscribe = store.subscribe(listener);
+    await store.open();
+    expect(store.getState()).toMatchObject({
+      phase: "ready",
+      projectId: "project-shop",
+      threads: await services.host.listThreads("project-shop"),
+      destination: { kind: "new" },
+    });
+    const { length: callCount } = listener.mock.calls;
+    expect(callCount).toBeGreaterThan(0);
+    unsubscribe();
+    store.setComment("Unheard");
+    expect(listener).toHaveBeenCalledTimes(callCount);
+  });
+
+  test.each([
+    ["helper-missing", "helper-missing"],
+    ["not-connected", "disconnected"],
+    ["unreachable", "blocked"],
+  ] as const)("a %s failure shows the %s step", async (code, phase) => {
+    store = createStore({ readStatus: rejecting(code) });
+    await store.open();
+    expect(store.getState()).toMatchObject({ phase, problem: `Failed: ${code}` });
+  });
+
+  test("goes back to signing in after disconnecting, and can connect again", async () => {
+    await store.open();
+    await store.disconnect();
+    expect(store.getState().phase).toBe("disconnected");
+    await store.open();
+    expect(store.getState().phase).toBe("disconnected");
+    await store.connect();
+    expect(store.getState().phase).toBe("ready");
+  });
+});
+
+describe("choosing where feedback goes", () => {
+  test("a slow answer for the previous project is ignored", async () => {
+    const slow = Promise.withResolvers<Thread[]>();
+    const answers: Record<string, Promise<Thread[]>> = {
+      "project-shop": slow.promise,
+      "project-admin": Promise.resolve([]),
+    };
+    store = createStore({ listThreads: (projectId) => answers[projectId] ?? Promise.resolve([]) });
+    const opening = store.open();
+    await Bun.sleep(1);
+    await store.selectProject("project-admin");
+    slow.resolve(await services.host.listThreads("project-shop"));
+    await opening;
+    expect(store.getState()).toMatchObject({ projectId: "project-admin", threads: [] });
+  });
+
+  test("returns to the thread used last on this site", async () => {
+    await store.open();
+    store.selectDestination({ kind: "thread", threadId: "thread-cart" });
+    store.setComment("Wrong total");
+    store.setHasScreenshot(false);
+    await store.send();
+    expect(sent).toMatchObject([
+      { target: { kind: "thread", projectId: "project-shop", threadId: "thread-cart" }, screenshot: null },
+    ]);
+    await store.startAnother();
+    expect(store.getState()).toMatchObject({ comment: "", destination: { kind: "thread", threadId: "thread-cart" } });
+  });
+});
+
+describe("sending", () => {
+  test("does nothing until there is a comment", async () => {
+    await store.open();
+    store.setComment("  ");
+    await store.send();
+    expect(sent).toEqual([]);
+  });
+
+  test("a closed thread keeps the draft and waits for a new decision", async () => {
+    store = createStore({ send: rejecting("thread-closed") });
+    await store.open();
+    store.selectDestination({ kind: "thread", threadId: "thread-cart" });
+    store.setComment("Wrong total");
+    await store.send();
+    expect(store.getState()).toMatchObject({
+      phase: "ready",
+      problem: "Failed: thread-closed",
+      destination: { kind: "new" },
+      comment: "Wrong total",
+    });
+  });
+
+  test("repeating an unchanged send keeps its ID, and an edited one gets another", async () => {
+    const ids: string[] = [];
+    store = createStore({
+      send: async (feedback) => {
+        ids.push(feedback.requestId);
+        throw new FeedbackError("delivery-unknown", "Unknown");
+      },
+    });
+    await store.open();
+    store.setComment("Wrong total");
+    await store.send();
+    await store.send();
+    store.setComment("Wrong total again");
+    await store.send();
+    const [first, second, third] = ids;
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
+  });
+
+  test("feedback that arrived is not reported as failed when the site cannot be remembered", async () => {
+    services = {
+      ...services,
+      memory: {
+        ...services.memory,
+        write: () => Promise.reject(new Error("Storage is full")),
+      },
+    };
+    store = createStore();
+    await store.open();
+    store.setComment("Wrong total");
+    await store.send();
+    expect(store.getState()).toMatchObject({ phase: "sent", problem: null });
+  });
+});
+
+describe("elements", () => {
+  test("are collected, removed, and dropped when the page changes", async () => {
+    await store.open();
+    await store.togglePicking();
+    expect(store.getState()).toMatchObject({ isPicking: false, elements: [{ number: 1 }] });
+    await store.removeElement(1);
+    expect(store.getState().elements).toEqual([]);
+    await store.togglePicking();
+    store.onNavigated();
+    expect(store.getState().elements).toEqual([]);
+  });
+
+  test("picking can be cancelled", async () => {
+    services = { ...services, page: { ...services.page, startPicking: async () => undefined } };
+    store = createStore();
+    await store.open();
+    await store.togglePicking();
+    expect(store.getState().isPicking).toBe(true);
+    await store.togglePicking();
+    expect(store.getState().isPicking).toBe(false);
+  });
+});
+
+test("an unexpected failure still says something", async () => {
+  store = createStore({ listProjects: () => Promise.reject("odd") });
+  await store.open();
+  expect(store.getState()).toMatchObject({ phase: "blocked", problem: "Something went wrong." });
+});

@@ -1,0 +1,82 @@
+`t3-page-feedback` is a browser extension for people who build apps with [T3 Code](https://t3.codes). When something looks wrong while you use an app, point at it, say what should change, and the correction lands in the right T3 Code thread.
+
+# What It Does
+
+- **Works on any page**: Deployed apps, local ones and sites you do not own. Nothing has to be added to the app.
+- **Shows the agent what you saw**: Sends the elements you select, a screenshot, the page address and the version the app was running.
+- **Returns to the same thread**: Feedback about a site goes back to the thread you last used for it, for as long as that thread is open.
+- **Never reopens finished work**: If that thread is settled, archived or gone, nothing is sent until you confirm a new thread or choose another one.
+- **Always shows the destination**: The project and thread are on screen before you send.
+
+# How It Works
+
+1. Press the toolbar button, or `Alt+Shift+F`. A side panel opens next to the page.
+2. Describe the problem. Select elements on the page to refer to them as `#1`, `#2`.
+3. Check the project and the thread, then press **Send** or `Cmd+Enter` (`Ctrl+Enter` on Linux).
+
+# How it Really Works
+
+- **Project choice**: An app that names its repository selects its project. Otherwise the project last used on that site is selected, and on a first visit you choose it. If two T3 Code projects are checkouts of the same repository, you choose between them once.
+- **Thread choice**: The list holds the project's open threads, most recent first. **New thread** is selected on a first visit and whenever the last thread is closed. A new thread that continues an old one cannot be recognized, so select it once.
+- **New threads start immediately**, in the project's folder and with the project's defaults.
+- **Page access**: The extension reads a page only after you press the toolbar button there. After you go to a different site, press it again.
+- **What is sent**: Your comment, the page address and title, the window size, the selected elements' text, labels and positions, and the visible part of the page as a screenshot. Turn the screenshot off with the switch. What you typed into a selected field is left out of its text but is visible in a screenshot.
+- **Page text is labelled as data** in the message, so the agent is told not to follow instructions found on the page.
+- **Helper**: T3 Code refuses requests from browser pages, so a small program on your computer passes the feedback on. The browser starts it when the panel opens and stops it when the panel closes.
+- **Sign-in**: You approve access in T3 Code once. The sign-in is kept in the operating system's credential store and expires after 30 days. **Disconnect** revokes it.
+- **An interrupted send is not repeated**: If the connection drops at the wrong moment, the panel says that the feedback may have arrived and keeps your text.
+
+# Prerequisites
+
+- T3 Code 0.1.13 or later, running
+- Chrome 120 or later, or another Chromium browser: Chromium, Brave, Edge or Vivaldi
+- macOS or Linux
+- [Bun](https://bun.com) 1.5 or later and [`just`](https://just.systems), to build the extension and the helper
+
+# Installation
+
+```sh
+git clone https://github.com/alexgorbatchev/t3-page-feedback.git
+cd t3-page-feedback
+just setup
+just install
+```
+
+`just install` builds everything and registers the helper with the browsers it finds. Then add the extension:
+
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Choose **Load unpacked** and select the `dist/extension` folder.
+
+Keep the folder where it is, because the browser runs the extension and the helper from there. To update, pull, run `just install` again and press the reload button on `chrome://extensions`.
+
+# Quick Start
+
+1. Open an app and press the **T3 Page Feedback** toolbar button.
+2. Press **Connect** and approve access in the T3 Code tab that opens.
+3. Go back to the app, choose its project, describe the problem and press **Send**.
+
+# Configuration
+
+## T3 Code on another address
+
+The helper uses `http://127.0.0.1:3773/mcp`. For another address, which must be `https://` unless it is on this computer:
+
+```sh
+just install --endpoint https://t3.example.com/mcp
+```
+
+The address is saved in `~/.config/t3-page-feedback/config.json`, or under `XDG_CONFIG_HOME` when that is set.
+
+## Naming the project and version
+
+Two optional tags in an app's HTML select its project automatically and tell the agent which version you were using:
+
+```html
+<meta name="t3-feedback:project" content="acme/shop" /> <meta name="t3-feedback:commit" content="0123abc" />
+```
+
+`project` is a GitHub `owner/name`, or a repository address on another host. Have the app's build fill in `commit`.
+
+# License
+
+[MIT](LICENSE)
