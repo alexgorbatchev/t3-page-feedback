@@ -1,4 +1,4 @@
-import { Button, PanelHeader } from "@alexgorbatchev/shadcn";
+import { Button, CopyButton, PanelHeader } from "@alexgorbatchev/shadcn";
 import { useEffect, useSyncExternalStore, type ReactElement } from "react";
 import type { PanelStore } from "../PanelStore";
 import { FeedbackForm } from "./FeedbackForm";
@@ -45,6 +45,15 @@ export function FeedbackPanel({ store }: FeedbackPanelProps): ReactElement {
       ) : (
         <SetupMessage phase={phase} problem={state.problem} onConnect={store.connect} onRetry={store.open} />
       )}
+      <footer className="flex justify-center px-4 pb-4">
+        <CopyButton
+          variant="ghost"
+          size="sm"
+          value={store.describeProblem}
+          label="Copy problem report"
+          copiedLabel="Problem report copied"
+        />
+      </footer>
     </main>
   );
 }

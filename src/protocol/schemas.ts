@@ -54,6 +54,8 @@ export const failureSchema = z.object({
     "page-blocked",
   ]),
   message: z.string(),
+  /** The stack behind the message, for a problem report. */
+  detail: z.string().optional(),
 });
 
 export const responseSchema = z.discriminatedUnion("ok", [
@@ -61,4 +63,4 @@ export const responseSchema = z.discriminatedUnion("ok", [
   z.object({ id: z.string(), ok: z.literal(false), error: failureSchema }),
 ]);
 
-export const statusSchema = z.object({ isConnected: z.boolean(), endpoint: z.string() });
+export const statusSchema = z.object({ isConnected: z.boolean(), endpoint: z.string(), version: z.string() });

@@ -11,7 +11,7 @@ export type SetupMessageProps = {
   readonly onRetry: ActionHandler;
 };
 
-const INSTALL_COMMAND = "just install";
+const INSTALL_COMMAND = "./t3-page-feedback install";
 
 export function SetupMessage({ phase, problem, onConnect, onRetry }: SetupMessageProps): ReactElement {
   return (
@@ -29,7 +29,7 @@ export function SetupMessage({ phase, problem, onConnect, onRetry }: SetupMessag
       {phase === "helper-missing" && (
         <PanelMessage
           title="Set up the helper"
-          description="A small program on this computer passes your feedback to T3 Code. Run this command in the t3-page-feedback folder."
+          description="A small program on this computer passes your feedback to T3 Code. Run this command in the folder you unpacked."
         >
           <Stack gap="field" align="center">
             <div className="flex items-center gap-2">

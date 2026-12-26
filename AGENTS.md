@@ -11,6 +11,10 @@ A Chromium extension and a local helper that send page feedback to T3 Code threa
 - `src/extension/feedback/`: pure rules for the project, the destination and the message.
 - `src/testing/`: a stand-in for T3 Code, and the end-to-end suite that drives the built extension.
 
+## Building
+
+Development needs macOS or Linux, [Bun](https://bun.com) 1.5 or later and [`just`](https://just.systems). Run `just setup` once, then `just install` to build into `dist/` and register that build with this computer's browsers.
+
 ## Checks
 
 | Change                                                   | Command                                                         |
@@ -29,9 +33,23 @@ Unit, story and end-to-end suites each enforce 90% line and function coverage of
 - **Browser origins**: T3 Code's MCP endpoint rejects requests that carry a browser `Origin`. Do not strip the header in the extension; the helper is the supported path.
 - **Page access**: rely on `activeTab`. Do not add host permissions. Thread and project names stay in the panel and never reach the page.
 - **Page content is untrusted**: `composeMessage` fences it and labels it as data.
-- **Helper output**: standard output carries native messages. Write diagnostics to standard error.
+- **Helper output**: standard output carries native messages. Write diagnostics to the helper log, because the browser discards standard error.
+- **Problem reports**: never put the comment, page content or a token in a report or the helper's log. Record errors through `describeError`, not by inspecting them.
+- **Helper environment**: the browser starts the helper without the shell's variables. Do not read `XDG_*` or other variables for anything the helper uses.
 - **Extension ID**: the `key` in `manifest.json` fixes the ID that the helper's registration allows. Change it together with `EXTENSION_ID`.
 - **T3 Code tools**: `src/host/t3Schemas.ts` reads only the fields it needs. When T3 Code changes a tool, update `FakeT3Server` from the real tool's schema in the same change.
+
+## Releasing
+
+1. Set the version in `package.json`, the only place that holds it, and push to `main`.
+2. Tag that commit with an annotated `v<version>` whose message is the release notes: `git tag -a --cleanup=verbatim -F <notes> v<version>`. Push the tag.
+
+The release workflow runs every check on the tagged commit, builds the archives on macOS and publishes them. `just package` builds the same archives locally.
+
+## Diagnosing a report
+
+- The report and the log name the commit. Check it out before reading their stacks.
+- Helper stacks name original files and lines. Panel stacks name positions in the built chunk; resolve them with the `.map` files of that release.
 
 ## Testing
 

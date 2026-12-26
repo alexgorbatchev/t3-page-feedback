@@ -8,6 +8,7 @@ import type { Destination, SiteMemory } from "../feedback/types";
 import type { PageElement } from "../page/types";
 import type { ActionHandler } from "../types";
 import type { IPageListener, IPanelServices } from "./IPanelServices";
+import { ProblemLog } from "./ProblemLog";
 import type { PanelPhase, PanelState } from "./types";
 
 type Work = () => Promise<void>;
@@ -18,6 +19,7 @@ const EMPTY_MEMORY: SiteMemory = { projectId: null, threadId: null };
 const INITIAL_STATE: PanelState = {
   phase: "loading",
   problem: null,
+  helper: null,
   page: null,
   projects: [],
   projectId: null,
@@ -41,9 +43,11 @@ export class PanelStore implements IPageListener {
   #state = INITIAL_STATE;
   #memory = EMPTY_MEMORY;
   #attempt: Attempt | undefined;
+  readonly #log: ProblemLog;
   readonly #listeners = new Set<ActionHandler>();
 
   constructor(private readonly services: IPanelServices) {
+    this.#log = new ProblemLog(services.environment);
     services.page.listen(this);
   }
 
@@ -54,14 +58,21 @@ export class PanelStore implements IPageListener {
     return () => this.#listeners.delete(listener);
   };
 
+  /** Text for the person to pass on when something does not work. */
+  readonly describeProblem = (): string => this.#log.compose(this.#state);
+
+  /** Keeps an error that nothing in the panel handled. */
+  readonly recordError = (error: unknown): void => this.#log.addFailure("Unhandled error", error);
+
   readonly open = async (): Promise<void> => {
     this.#update({ phase: "loading", problem: null });
     await this.#guard(async () => {
       const page = await this.services.page.readDetails();
       this.#update({ page });
       this.#memory = await this.services.memory.read(new URL(page.url).origin);
-      const { isConnected } = await this.services.host.readStatus();
-      if (!isConnected) {
+      const helper = await this.services.host.readStatus();
+      this.#update({ helper });
+      if (!helper.isConnected) {
         this.#update({ phase: "disconnected" });
         return;
       }
@@ -133,9 +144,9 @@ export class PanelStore implements IPageListener {
       this.#memory = { projectId, threadId: sent.threadId };
       this.#update({ phase: "sent", page, sent, comment: "", elements: [], isPicking: false });
       // The feedback has arrived, so neither of these may report a failed send.
-      await Promise.allSettled([
-        this.services.memory.write(new URL(page.url).origin, this.#memory),
-        this.services.page.clearMarkers(),
+      await Promise.all([
+        this.services.memory.write(new URL(page.url).origin, this.#memory).catch(this.recordError),
+        this.services.page.clearMarkers().catch(this.recordError),
       ]);
     });
   };
@@ -182,6 +193,7 @@ export class PanelStore implements IPageListener {
   async #fail(error: unknown): Promise<void> {
     const problem = error instanceof Error ? error.message : "Something went wrong.";
     const code = error instanceof FeedbackError ? error.code : undefined;
+    this.#log.addFailure(`Failed: ${code ?? "unexpected"}`, error);
     const wasLoading = this.#state.projects.length === 0;
     const phase = (code && PHASE_BY_CODE[code]) ?? (wasLoading ? "blocked" : "ready");
     this.#update({ phase, problem, isPicking: false });
@@ -189,11 +201,12 @@ export class PanelStore implements IPageListener {
     if (code !== "thread-closed" || projectId === null) return;
     // Nothing is sent elsewhere by itself: the person sees the new destination and presses Send again.
     this.#update({ destination: NEW_THREAD });
-    const threads = await this.services.host.listThreads(projectId).catch(() => null);
-    if (threads !== null && this.#state.projectId === projectId) this.#update({ threads });
+    const threads = await this.services.host.listThreads(projectId).catch(this.recordError);
+    if (threads !== undefined && this.#state.projectId === projectId) this.#update({ threads });
   }
 
   #update(change: Partial<PanelState>): void {
+    if (change.phase !== undefined) this.#log.addStep(change.phase);
     this.#state = { ...this.#state, ...change };
     for (const listener of this.#listeners) listener();
   }

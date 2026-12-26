@@ -1,4 +1,4 @@
-import type { Project, SentFeedback, Thread } from "../../protocol/types";
+import type { HostStatus, Project, SentFeedback, Thread } from "../../protocol/types";
 import type { Destination } from "../feedback/types";
 import type { PageDetails, PageElement } from "../page/types";
 
@@ -15,6 +15,8 @@ export type PanelPhase =
 export type PanelState = {
   readonly phase: PanelPhase;
   readonly problem: string | null;
+  /** Null until the helper answers. */
+  readonly helper: HostStatus | null;
   readonly page: PageDetails | null;
   readonly projects: readonly Project[];
   readonly projectId: string | null;

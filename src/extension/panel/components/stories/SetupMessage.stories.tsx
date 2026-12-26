@@ -29,7 +29,7 @@ export const Blocked: Story = {
 export const HelperMissing: Story = {
   args: { phase: "helper-missing" },
   play: async ({ args, canvas }) => {
-    await expect(canvas.getByText("just install")).toBeVisible();
+    await expect(canvas.getByText("./t3-page-feedback install")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Check again" }));
     await expect(args.onRetry).toHaveBeenCalledOnce();
   },

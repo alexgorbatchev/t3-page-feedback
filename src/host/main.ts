@@ -1,5 +1,8 @@
 import { homedir } from "node:os";
+import { describeError } from "../protocol/describeError";
+import { VERSION } from "../version";
 import { getConfigPath, readEndpoint } from "./config";
+import { createHelperLog } from "./createHelperLog";
 import { runCommand } from "./runCommand";
 import { serveBrowser } from "./serveBrowser";
 import { SystemCredentialStore } from "./SystemCredentialStore";
@@ -14,17 +17,30 @@ async function openInBrowser(url: URL): Promise<void> {
   if (exitCode !== 0) throw new Error(`${command} could not open the sign-in page.`);
 }
 
-// Chrome starts the helper with the calling extension's origin as its first argument.
-if (args[0]?.startsWith("chrome-extension://") === true) {
-  const endpoint = await readEndpoint(getConfigPath(process.env, homedir()));
-  const connection = new T3Connection(endpoint, new SystemCredentialStore(), openInBrowser);
-  await serveBrowser(Bun.stdin.stream(), (bytes) => Bun.write(Bun.stdout, bytes), connection);
+async function serve(): Promise<void> {
+  const helperLog = createHelperLog(homedir());
+  const crash = (error: unknown): never => {
+    helperLog.write(`Stopped by a problem\n${describeError(error)}`);
+    process.exit(1);
+  };
+  process.on("uncaughtException", crash);
+  process.on("unhandledRejection", crash);
+  helperLog.write(`Started ${VERSION} on ${process.platform} ${process.arch}`);
+  try {
+    const endpoint = await readEndpoint(getConfigPath(homedir()));
+    const connection = new T3Connection(endpoint, new SystemCredentialStore(), openInBrowser, helperLog);
+    await serveBrowser(Bun.stdin.stream(), (bytes) => Bun.write(Bun.stdout, bytes), connection, helperLog);
+  } catch (error) {
+    crash(error);
+  }
   process.exit(0);
 }
 
+// Chrome starts the helper with the calling extension's origin as its first argument.
+if (args[0]?.startsWith("chrome-extension://") === true) await serve();
+
 try {
   process.exitCode = await runCommand(args, {
-    environment: process.env,
     helperPath: process.execPath,
     home: homedir(),
     platform: process.platform,

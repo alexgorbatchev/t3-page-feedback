@@ -17,6 +17,7 @@ type Story = StoryObj<typeof FeedbackPanel>;
 
 const Default: Story = {
   play: async ({ canvas }) => {
+    await expect(canvas.getByRole("button", { name: "Copy problem report" })).toBeEnabled();
     await userEvent.click(await canvas.findByRole("button", { name: "Connect" }));
     await userEvent.type(await canvas.findByLabelText("What should change?"), "#1 is too small");
     await expect(canvas.getByLabelText("Project")).toHaveValue("shop");

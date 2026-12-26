@@ -34,7 +34,13 @@ export interface IMemoryService {
   write(origin: string, memory: SiteMemory): Promise<void>;
 }
 
+export type PanelEnvironment = {
+  readonly version: string;
+  readonly browser: string;
+};
+
 export interface IPanelServices {
+  readonly environment: PanelEnvironment;
   readonly host: IHostService;
   readonly page: IPageService;
   readonly memory: IMemoryService;

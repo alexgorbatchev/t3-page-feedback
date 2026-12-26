@@ -11,7 +11,7 @@ import {
   type OptionSelectOption,
 } from "@alexgorbatchev/shadcn";
 import { MousePointerClickIcon, SendIcon } from "lucide-react";
-import { useId, type ReactElement } from "react";
+import { useEffect, useId, useRef, type ReactElement } from "react";
 import type { Destination } from "../../feedback/types";
 import type { ActionHandler, NumberHandler, TextHandler } from "../../types";
 import type { PanelState } from "../types";
@@ -52,6 +52,12 @@ export function FeedbackForm({
   onSend,
 }: FeedbackFormProps): ReactElement {
   const id = useId();
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const { problem } = state;
+  useEffect(() => {
+    // The message can push the Send button it talks about out of sight.
+    if (problem !== null) actionsRef.current?.scrollIntoView({ block: "nearest" });
+  }, [problem]);
   const isSending = state.phase === "sending";
   const { destination, threads } = state;
   const destinations: OptionSelectOption[] = [
@@ -136,11 +142,15 @@ export function FeedbackForm({
             </FieldDescription>
           </Field>
         )}
-        {state.problem !== null && <ErrorAlert title="That did not work">{state.problem}</ErrorAlert>}
-        <Button type="submit" fullWidth loading={isSending} disabledReason={explainSendBlock(state)}>
-          <SendIcon aria-hidden data-icon="inline-start" />
-          Send
-        </Button>
+        <div ref={actionsRef}>
+          <Stack gap="field">
+            {problem !== null && <ErrorAlert title="That did not work">{problem}</ErrorAlert>}
+            <Button type="submit" fullWidth loading={isSending} disabledReason={explainSendBlock(state)}>
+              <SendIcon aria-hidden data-icon="inline-start" />
+              Send
+            </Button>
+          </Stack>
+        </div>
       </Stack>
     </form>
   );

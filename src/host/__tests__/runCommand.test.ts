@@ -11,7 +11,6 @@ let lines: string[];
 
 function run(args: readonly string[]): Promise<number> {
   return runCommand(args, {
-    environment: {},
     helperPath: "/opt/t3-page-feedback",
     home,
     platform: "linux",
@@ -32,7 +31,11 @@ describe("install", () => {
     const manifestPath = join(home, ".config/chromium/NativeMessagingHosts", `${NATIVE_HOST_NAME}.json`);
 
     expect(await run(["install"])).toBe(0);
-    expect(lines).toEqual([`Registered: ${manifestPath}`, "T3 Code address: http://127.0.0.1:3773/mcp"]);
+    expect(lines).toEqual([
+      `Registered: ${manifestPath}`,
+      "T3 Code address: http://127.0.0.1:3773/mcp",
+      "Extension folder: /opt/extension",
+    ]);
     expect(await Bun.file(manifestPath).json()).toEqual({
       name: NATIVE_HOST_NAME,
       description: "Sends page feedback to T3 Code.",

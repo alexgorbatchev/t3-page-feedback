@@ -26,28 +26,31 @@
 - **Sign-in**: You approve access in T3 Code once. The sign-in is kept in the operating system's credential store and expires after 30 days. **Disconnect** revokes it.
 - **An interrupted send is not repeated**: If the connection drops at the wrong moment, the panel says that the feedback may have arrived and keeps your text.
 
-# Prerequisites
-
-- T3 Code 0.1.13 or later, running
-- Chrome 120 or later, or another Chromium browser: Chromium, Brave, Edge or Vivaldi
-- macOS or Linux
-- [Bun](https://bun.com) 1.5 or later and [`just`](https://just.systems), to build the extension and the helper
-
 # Installation
 
+Download the archive for your computer from the [latest release](https://github.com/alexgorbatchev/t3-page-feedback/releases/latest), replacing `X.X.X` with the version shown on that page:
+
 ```sh
-git clone https://github.com/alexgorbatchev/t3-page-feedback.git
-cd t3-page-feedback
-just setup
-just install
+# macOS (Apple Silicon)
+mkdir -p ~/.local/share
+curl -fsSL https://github.com/alexgorbatchev/t3-page-feedback/releases/latest/download/t3-page-feedback_X.X.X_darwin_arm64.tar.gz | tar -xz -C ~/.local/share
+~/.local/share/t3-page-feedback/t3-page-feedback install
 ```
 
-`just install` builds everything and registers the helper with the browsers it finds. Then add the extension:
+`install` registers the helper with the browsers it finds and prints the extension's folder. Then add the extension:
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Choose **Load unpacked** and select the `dist/extension` folder.
+2. Choose **Load unpacked** and select the printed folder. In the macOS file dialog, press `Cmd+Shift+G` to paste its path.
 
-Keep the folder where it is, because the browser runs the extension and the helper from there. To update, pull, run `just install` again and press the reload button on `chrome://extensions`.
+Keep the folder where it is, because the browser runs the extension and the helper from there. To update, run the same commands with the new version and press the reload button on `chrome://extensions`.
+
+macOS blocks the helper if you download the archive with a browser instead of `curl`, because the helper is not notarized by Apple. To allow it, run `xattr -dr com.apple.quarantine` on the unpacked folder.
+
+# Setup
+
+- [T3 Code](https://t3.codes) 0.1.13 or later, running
+- Chrome 120 or later, or another Chromium browser: Chromium, Brave, Edge or Vivaldi
+- macOS or Linux
 
 # Quick Start
 
@@ -62,10 +65,10 @@ Keep the folder where it is, because the browser runs the extension and the help
 The helper uses `http://127.0.0.1:3773/mcp`. For another address, which must be `https://` unless it is on this computer:
 
 ```sh
-just install --endpoint https://t3.example.com/mcp
+~/.local/share/t3-page-feedback/t3-page-feedback install --endpoint https://t3.example.com/mcp
 ```
 
-The address is saved in `~/.config/t3-page-feedback/config.json`, or under `XDG_CONFIG_HOME` when that is set.
+The address is saved in `~/.config/t3-page-feedback/config.json`.
 
 ## Naming the project and version
 
@@ -76,6 +79,16 @@ Two optional tags in an app's HTML select its project automatically and tell the
 ```
 
 `project` is a GitHub `owner/name`, or a repository address on another host. Have the app's build fill in `commit`.
+
+# Reporting a Problem
+
+Press **Copy problem report** at the bottom of the panel and paste the report where you want to report the problem. It works without T3 Code and without the helper.
+
+- **What it holds**: The versions, T3 Code's address, the panel's latest steps, and the errors behind the messages you saw. It leaves out your comment, the page, the sign-in, and the names of projects and threads, except where an error from T3 Code quotes them. Read it before you post it in public.
+- **Helper log**: `~/.local/state/t3-page-feedback/helper.log` holds each request's outcome and any crash. It leaves out the same things, and is set aside as `helper.log.old` when it reaches 1 MB.
+- **Blank panel**: Open `chrome://extensions` and press **Errors** on T3 Page Feedback.
+
+Every release carries its source maps, so the browser's developer tools show the original source.
 
 # License
 

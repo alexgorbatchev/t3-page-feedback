@@ -2,10 +2,12 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport, StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import type { z } from "zod";
-import packageJson from "../../package.json";
+import { describeError } from "../protocol/describeError";
 import { FeedbackError } from "../protocol/FeedbackError";
 import type { Feedback, Project, SentFeedback, Thread } from "../protocol/types";
+import { VERSION } from "../version";
 import type { ICredentialStore } from "./ICredentialStore";
+import type { IHelperLog } from "./IHelperLog";
 import type { IT3Connection } from "./IT3Connection";
 import { signIn } from "./signIn";
 import {
@@ -35,6 +37,7 @@ export class T3Connection implements IT3Connection {
     readonly endpoint: string,
     private readonly credentials: ICredentialStore,
     private readonly openUrl: OpenUrl,
+    private readonly helperLog: IHelperLog,
   ) {}
 
   async isConnected(): Promise<boolean> {
@@ -42,17 +45,15 @@ export class T3Connection implements IT3Connection {
   }
 
   async connect(): Promise<void> {
-    try {
-      const token = await signIn({
-        endpoint: this.endpoint,
-        openUrl: this.openUrl,
-        timeoutMs: SIGN_IN_TIMEOUT_MS,
-      });
-      await this.#closeClient();
-      await this.credentials.write(this.endpoint, token);
-    } catch (error) {
+    const token = await signIn({
+      endpoint: this.endpoint,
+      openUrl: this.openUrl,
+      timeoutMs: SIGN_IN_TIMEOUT_MS,
+    }).catch((error: unknown) => {
       throw this.#describe(error);
-    }
+    });
+    await this.#closeClient();
+    await this.credentials.write(this.endpoint, token);
   }
 
   async disconnect(): Promise<void> {
@@ -186,7 +187,8 @@ export class T3Connection implements IT3Connection {
     try {
       const { environmentId } = await this.#call("t3_environment_read", {}, t3EnvironmentSchema);
       return `https://app.t3.codes/threads/${encodeURIComponent(environmentId)}/${encodeURIComponent(threadId)}`;
-    } catch {
+    } catch (error) {
+      this.helperLog.write(`No link to the thread\n${describeError(error)}`);
       return null;
     }
   }
@@ -214,7 +216,7 @@ export class T3Connection implements IT3Connection {
     if (this.#client !== undefined) return this.#client;
     const token = await this.credentials.read(this.endpoint);
     if (token === null) throw new FeedbackError("not-connected", "Connect to T3 Code first.");
-    const client = new Client({ name: "t3-page-feedback", version: packageJson.version });
+    const client = new Client({ name: "t3-page-feedback", version: VERSION });
     const transport = new StreamableHTTPClientTransport(new URL(this.endpoint), {
       requestInit: { headers: { authorization: `Bearer ${token}` } },
     });
@@ -223,6 +225,8 @@ export class T3Connection implements IT3Connection {
     } catch (error) {
       throw this.#describe(error);
     }
+    const server = client.getServerVersion();
+    this.helperLog.write(`Connected to ${server?.name} ${server?.version}`);
     this.#client = client;
     return client;
   }

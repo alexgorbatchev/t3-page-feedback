@@ -11,8 +11,9 @@ export function createServices(onSend: SendHandler): IPanelServices {
   let listener: IPageListener | undefined;
   const memories = new Map<string, SiteMemory>();
   return {
+    environment: { version: "1.2.3 (0123abc)", browser: "Chrome" },
     host: {
-      readStatus: async () => ({ isConnected, endpoint: "http://127.0.0.1:3773/mcp" }),
+      readStatus: async () => ({ isConnected, endpoint: "http://127.0.0.1:3773/mcp", version: "1.2.3 (0123abc)" }),
       connect: async () => {
         isConnected = true;
       },

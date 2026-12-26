@@ -44,6 +44,7 @@ export const fixture_elements: PageElement[] = [
 export const fixture_readyState: PanelState = {
   phase: "ready",
   problem: null,
+  helper: { isConnected: true, endpoint: "http://127.0.0.1:3773/mcp", version: "1.2.3 (0123abc)" },
   page: fixture_page,
   projects: fixture_projects,
   projectId: "project-shop",

@@ -1,4 +1,4 @@
-import { describe, expect, spyOn, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { FeedbackError } from "../../protocol/FeedbackError";
 import type { IT3Connection } from "../IT3Connection";
 import { decodeNativeMessages, encodeNativeMessage } from "../nativeMessages";
@@ -18,13 +18,21 @@ const CONNECTION: IT3Connection = {
   send: async () => ({ threadId: "thread", url: null }),
 };
 
+let log: string[];
+
+beforeEach(() => {
+  log = [];
+});
+
 async function* streamOf(messages: readonly unknown[]): AsyncGenerator<Uint8Array> {
   for (const message of messages) yield encodeNativeMessage(message);
 }
 
 async function exchange(messages: readonly unknown[]): Promise<unknown[]> {
   const written: Uint8Array[] = [];
-  await serveBrowser(streamOf(messages), async (bytes) => written.push(bytes), CONNECTION);
+  await serveBrowser(streamOf(messages), async (bytes) => written.push(bytes), CONNECTION, {
+    write: (entry) => log.push(entry),
+  });
   async function* replies(): AsyncGenerator<Uint8Array> {
     yield* written;
   }
@@ -47,29 +55,40 @@ describe("serveBrowser", () => {
         { id: "4", method: "send", feedback },
       ]),
     ).toEqual([
-      { id: "1", ok: true, value: { isConnected: true, endpoint: CONNECTION.endpoint } },
+      { id: "1", ok: true, value: { isConnected: true, endpoint: CONNECTION.endpoint, version: "development" } },
       { id: "2", ok: true, value: null },
       { id: "3", ok: true, value: [{ id: "project", title: "shop", repository: null }] },
       { id: "4", ok: true, value: { threadId: "thread", url: null } },
     ]);
+    expect(log).toHaveLength(4);
+    expect(log.join("\n")).not.toContain("Too small");
   });
 
-  test("reports failures without internal details", async () => {
-    const log = spyOn(console, "error").mockImplementation(() => undefined);
+  test("explains failures, and keeps the internal details apart from the message", async () => {
     expect(
       await exchange([
         { id: "1", method: "threads", projectId: "project" },
         { id: "2", method: "disconnect" },
       ]),
     ).toEqual([
-      { id: "1", ok: false, error: { code: "not-connected", message: "Connect to T3 Code first." } },
+      {
+        id: "1",
+        ok: false,
+        error: { code: "not-connected", message: "Connect to T3 Code first.", detail: expect.any(String) },
+      },
       {
         id: "2",
         ok: false,
-        error: { code: "refused", message: "T3 Code gave an answer this extension does not understand." },
+        error: {
+          code: "refused",
+          message: "Something unexpected went wrong in the helper.",
+          detail: expect.stringContaining("private detail"),
+        },
       },
     ]);
-    expect(log).toHaveBeenCalledTimes(1);
-    log.mockRestore();
+    expect(log).toEqual([
+      expect.stringMatching(/^threads, \d+ ms: failed\n.*Connect to T3 Code first\./),
+      expect.stringMatching(/^disconnect, \d+ ms: failed\n.*private detail/),
+    ]);
   });
 });

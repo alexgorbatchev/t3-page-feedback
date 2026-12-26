@@ -12,13 +12,17 @@ setup:
 build:
     bun build.ts
 
+# Build the archives of a release into dist/release/, on macOS
+package: build
+    bun package.ts
+
 # Build both and register the helper with this computer's browsers
 install *args: build
-    dist/bin/t3-page-feedback install {{ args }}
+    dist/t3-page-feedback install {{ args }}
 
 # Remove the helper's registration from this computer's browsers
 uninstall:
-    dist/bin/t3-page-feedback uninstall
+    dist/t3-page-feedback uninstall
 
 # Run the helper's command line
 run *args:
@@ -70,11 +74,11 @@ test-affected base="origin/main":
     unit=0 stories=0 e2e=0
     while IFS= read -r path; do
         case "$path" in
-            *.md | LICENSE | .cleanup | .gitignore) ;;
+            *.md | LICENSE | package.ts | .github/workflows/release.yml | .cleanup | .gitignore) ;;
             .storybook/* | playwright.storybook.config.ts | */stories/*.stories.tsx) stories=1 ;;
             */stories/*) unit=1 stories=1 ;;
             */__tests__/* | bunfig.toml) unit=1 ;;
-            src/testing/e2e/* | playwright.config.ts | build.ts) e2e=1 ;;
+            src/testing/e2e/* | playwright.config.ts | build.ts | buildHelper.ts) e2e=1 ;;
             src/testing/* | src/host/*) unit=1 e2e=1 ;;
             src/extension/panel/components/* | src/extension/panel/styles.css) stories=1 e2e=1 ;;
             src/extension/page/* | src/extension/panel/services/* | src/extension/background.ts | src/extension/manifest.json) e2e=1 ;;

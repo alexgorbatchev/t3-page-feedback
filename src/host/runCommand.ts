@@ -1,5 +1,7 @@
 import { parseArgs } from "node:util";
+import { dirname, join } from "node:path";
 import { installManifests, removeManifests } from "./browserManifests";
+import { VERSION } from "../version";
 import { getConfigPath, readEndpoint, writeEndpoint } from "./config";
 
 const USAGE = `t3-page-feedback connects the T3 Page Feedback browser extension to T3 Code.
@@ -8,12 +10,12 @@ Usage:
   t3-page-feedback install [--endpoint <url>]   Register this helper with your browsers
   t3-page-feedback uninstall                    Remove it from your browsers
   t3-page-feedback help                         Show this help
+  t3-page-feedback --version                    Show the version
 
 Options:
   --endpoint <url>   T3 Code's MCP address (default: http://127.0.0.1:3773/mcp)`;
 
 export type CommandContext = {
-  readonly environment: Record<string, string | undefined>;
   readonly helperPath: string;
   readonly home: string;
   readonly platform: NodeJS.Platform;
@@ -26,14 +28,18 @@ export async function runCommand(args: readonly string[], context: CommandContex
   const { positionals, values } = parseArgs({
     args: [...args],
     allowPositionals: true,
-    options: { endpoint: { type: "string" }, help: { type: "boolean", short: "h" } },
+    options: { endpoint: { type: "string" }, help: { type: "boolean", short: "h" }, version: { type: "boolean" } },
   });
   const [command = "help"] = positionals;
+  if (values.version === true) {
+    print(VERSION);
+    return 0;
+  }
   if (values.help === true || command === "help") {
     print(USAGE);
     return 0;
   }
-  const configPath = getConfigPath(context.environment, context.home);
+  const configPath = getConfigPath(context.home);
   if (command === "install") {
     if (values.endpoint !== undefined) await writeEndpoint(configPath, values.endpoint);
     const paths = await installManifests(context.home, context.platform, context.helperPath);
@@ -43,6 +49,7 @@ export async function runCommand(args: readonly string[], context: CommandContex
     }
     for (const path of paths) print(`Registered: ${path}`);
     print(`T3 Code address: ${await readEndpoint(configPath)}`);
+    print(`Extension folder: ${join(dirname(context.helperPath), "extension")}`);
     return 0;
   }
   if (command === "uninstall") {

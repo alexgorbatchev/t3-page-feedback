@@ -6,8 +6,6 @@ const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 const configSchema = z.object({ endpoint: z.string().optional() });
 
-type Environment = Record<string, string | undefined>;
-
 /** Accepts an address T3 Code can sign in on: https, or http on this machine. */
 export function parseEndpoint(value: string): string {
   const url = URL.canParse(value) ? new URL(value) : undefined;
@@ -18,8 +16,9 @@ export function parseEndpoint(value: string): string {
   return url.href;
 }
 
-export function getConfigPath(environment: Environment, home: string): string {
-  return join(environment.XDG_CONFIG_HOME ?? join(home, ".config"), "t3-page-feedback", "config.json");
+/** The browser starts the helper without the shell's variables, so none of them may move this file. */
+export function getConfigPath(home: string): string {
+  return join(home, ".config", "t3-page-feedback", "config.json");
 }
 
 export async function readEndpoint(configPath: string): Promise<string> {

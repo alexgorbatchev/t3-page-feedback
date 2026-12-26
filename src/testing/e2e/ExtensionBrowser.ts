@@ -134,6 +134,20 @@ export class ExtensionBrowser {
     await Bun.spawn(["pkill", "-9", "-f", `${HELPER_SOURCE} ${this.endpoint}$`]).exited;
   }
 
+  /** Leaves a helper that the browser can start but that ends at once. */
+  async breakHelper(): Promise<void> {
+    await Bun.write(join(this.profile, "helper"), "#!/bin/sh\nexit 1\n");
+    await this.stopHelper();
+  }
+
+  /** Lets a page of the extension read what it copied. */
+  async allowClipboardRead(): Promise<void> {
+    await this.session.send("Browser.grantPermissions", {
+      origin: `chrome-extension://${EXTENSION_ID}`,
+      permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"],
+    });
+  }
+
   /** Removes the helper's registration, as on a computer where it was never installed. */
   async removeHelper(): Promise<void> {
     await rm(join(this.profile, "NativeMessagingHosts"), { recursive: true });

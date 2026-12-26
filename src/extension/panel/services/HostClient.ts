@@ -11,6 +11,9 @@ import {
 import type { Feedback, HostRequest, HostStatus, Project, SentFeedback, Thread } from "../../../protocol/types";
 import type { IHostService } from "../IPanelServices";
 
+/** Chrome's own words for a helper it could start. Every other reason means that the helper is not registered properly. */
+const EXITED = "Native host has exited.";
+
 type WithoutId<Request> = Request extends unknown ? Omit<Request, "id"> : never;
 type Pending = PromiseWithResolvers<unknown> & { readonly method: HostRequest["method"] };
 type OpenPort = (name: string) => chrome.runtime.Port;
@@ -71,7 +74,8 @@ export class HostClient implements IHostService {
     const pending = this.#pending.get(response.id);
     this.#pending.delete(response.id);
     if (response.ok) pending?.resolve(response.value);
-    else pending?.reject(new FeedbackError(response.error.code, response.error.message));
+    else
+      pending?.reject(new FeedbackError(response.error.code, response.error.message, { cause: response.error.detail }));
   }
 
   #lose(): void {
@@ -84,6 +88,13 @@ export class HostClient implements IHostService {
   }
 
   #describeLoss(method: HostRequest["method"], cause: string | undefined): FeedbackError {
+    if (!this.#hasAnswered && cause === EXITED) {
+      return new FeedbackError(
+        "unreachable",
+        "The helper stopped as soon as it started. Copy the problem report below to pass on the details.",
+        { cause },
+      );
+    }
     if (!this.#hasAnswered) {
       return new FeedbackError("helper-missing", "The helper is not set up on this computer.", { cause });
     }

@@ -89,6 +89,7 @@ test("feedback starts a thread, returns to it, and never reopens it", async () =
   await send("Still wrong");
   await expect(panel.getByRole("alert")).toBeVisible();
   await expect(getDestination()).toHaveText("New thread");
+  await expect(panel.getByRole("button", { name: "Send", exact: true })).toBeInViewport({ ratio: 1 });
   await expect(panel.getByLabel("What should change?")).toHaveValue("Still wrong");
   expect(server.deliveries).toHaveLength(1);
 
@@ -117,6 +118,20 @@ test("disconnecting ends access, and a missing helper explains how to install it
   await browser.stopHelper();
   await panel.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(panel.getByRole("heading", { name: "Set up the helper" })).toBeVisible();
+});
+
+test("a helper that cannot run is not called missing, and the report says what happened", async () => {
+  await browser.allowClipboardRead();
+  await browser.breakHelper();
+  await send("Secret plans");
+  await expect(panel.getByRole("alert")).toContainText("The helper stopped as soon as it started.");
+  await panel.getByRole("button", { name: "Copy problem report" }).click();
+  await expect(panel.getByRole("button", { name: "Problem report copied" })).toBeVisible();
+  const report = await panel.evaluate(() => navigator.clipboard.readText());
+  expect(report).toContain("Native host has exited.");
+  expect(report).toMatch(/Extension: \d+\.\d+\.\d+ \([0-9a-f]+(-dirty)?\)/);
+  expect(report).toContain("describeLoss");
+  expect(report).not.toContain("Secret plans");
 });
 
 test("picking identifies elements without using them", async () => {

@@ -1,48 +1,50 @@
 import tailwind from "bun-plugin-tailwind";
 import { cp, mkdir, rm } from "node:fs/promises";
+import { BUILD_VERSION, buildHelper, requireSuccess } from "./buildHelper";
+import packageJson from "./package.json";
+import manifest from "./src/extension/manifest.json";
 
 const EXTENSION_PATH = "dist/extension";
-const HELPER_PATH = "dist/bin/t3-page-feedback";
-const production = { "process.env.NODE_ENV": JSON.stringify("production") };
+const HELPER_PATH = "dist/t3-page-feedback";
 
-function requireSuccess(result: Bun.BuildOutput): void {
-  if (!result.success) throw new AggregateError(result.logs, "Build failed");
-}
+// Not minified: the browser loads these files from disk, and problem reports quote their function names.
+const options = {
+  outdir: EXTENSION_PATH,
+  define: {
+    "process.env.NODE_ENV": JSON.stringify("production"),
+    "process.env.BUILD_VERSION": JSON.stringify(BUILD_VERSION),
+  },
+  sourcemap: "linked",
+} as const;
 
 await rm("dist", { recursive: true, force: true });
 await mkdir(EXTENSION_PATH, { recursive: true });
 
 requireSuccess(
   await Bun.build({
+    ...options,
     entrypoints: ["src/extension/panel/panel.html"],
-    outdir: EXTENSION_PATH,
     plugins: [tailwind],
     reactCompiler: true,
-    define: production,
-    minify: true,
-    sourcemap: "linked",
   }),
 );
+requireSuccess(await Bun.build({ ...options, entrypoints: ["src/extension/background.ts"] }));
 requireSuccess(
   await Bun.build({
-    entrypoints: ["src/extension/background.ts"],
-    outdir: EXTENSION_PATH,
-    minify: true,
-  }),
-);
-requireSuccess(
-  await Bun.build({
+    ...options,
     entrypoints: ["src/extension/page/main.ts"],
-    outdir: EXTENSION_PATH,
     naming: "page.js",
     // Chrome injects this file as a classic script.
     format: "iife",
-    minify: true,
-    sourcemap: "linked",
+    // The page it runs in may not fetch the extension's files, and that includes a separate source map.
+    sourcemap: "inline",
   }),
 );
-await cp("src/extension/manifest.json", `${EXTENSION_PATH}/manifest.json`);
+await Bun.write(
+  `${EXTENSION_PATH}/manifest.json`,
+  `${JSON.stringify({ ...manifest, version: packageJson.version, version_name: BUILD_VERSION }, null, 2)}\n`,
+);
 await cp("src/extension/icons", `${EXTENSION_PATH}/icons`, { recursive: true });
 
-requireSuccess(await Bun.build({ entrypoints: ["src/host/main.ts"], compile: { outfile: HELPER_PATH }, minify: true }));
+await buildHelper(HELPER_PATH);
 console.log(`Extension: ${EXTENSION_PATH}\nHelper: ${HELPER_PATH}`);

@@ -8,6 +8,7 @@ import { MemoryCredentialStore } from "../../testing/MemoryCredentialStore";
 let server: FakeT3Server;
 let credentials: MemoryCredentialStore;
 let connection: T3Connection;
+let log: string[];
 
 const THREAD_FEEDBACK: Feedback = {
   requestId: "request",
@@ -22,8 +23,9 @@ async function approve(url: URL): Promise<void> {
 
 beforeEach(() => {
   server = new FakeT3Server();
+  log = [];
   credentials = new MemoryCredentialStore();
-  connection = new T3Connection(server.endpoint, credentials, approve);
+  connection = new T3Connection(server.endpoint, credentials, approve, { write: (entry) => log.push(entry) });
 });
 
 afterEach(async () => {
@@ -53,16 +55,22 @@ describe("signing in", () => {
 
   test("ignores an answer that belongs to another sign-in", async () => {
     let status = 0;
-    connection = new T3Connection(server.endpoint, credentials, async (url) => {
+    const answerTwice = async (url: URL): Promise<void> => {
       const forged = new URL(url.searchParams.get("redirect_uri") ?? "");
       forged.searchParams.set("state", "forged");
       forged.searchParams.set("code", "stolen");
       ({ status } = await fetch(forged));
       await fetch(url);
-    });
+    };
+    connection = new T3Connection(server.endpoint, credentials, answerTwice, { write: (entry) => log.push(entry) });
     await connection.connect();
     expect(status).toBe(400);
     expect(await connection.isConnected()).toBe(true);
+  });
+
+  test("does not blame T3 Code when the sign-in cannot be saved", async () => {
+    credentials.write = () => Promise.reject(new Error("The keychain is locked"));
+    expect(connection.connect()).rejects.toThrow("The keychain is locked");
   });
 
   test("asks for a new sign-in after access is revoked in T3 Code", async () => {
@@ -133,6 +141,13 @@ describe("sending", () => {
     const first = await connection.send(feedback);
     expect(await connection.send(feedback)).toEqual(first);
     expect(server.deliveries.map((delivery) => delivery.tool)).toEqual(["t3_thread_launch"]);
+  });
+
+  test("records which T3 Code answered, and nothing that was said", async () => {
+    await connection.send(THREAD_FEEDBACK);
+    const [token = ""] = server.tokens;
+    expect(log).toEqual([expect.stringMatching(/^Connected to .* \d+\.\d+\.\d+$/)]);
+    expect(log.join("\n")).not.toContain(token);
   });
 
   test("does not call a dropped delivery a failure", async () => {

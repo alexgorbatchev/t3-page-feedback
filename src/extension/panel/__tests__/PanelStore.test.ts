@@ -151,6 +151,7 @@ describe("sending", () => {
     store.setComment("Wrong total");
     await store.send();
     expect(store.getState()).toMatchObject({ phase: "sent", problem: null });
+    expect(store.describeProblem()).toContain("Storage is full");
   });
 });
 
@@ -181,4 +182,36 @@ test("an unexpected failure still says something", async () => {
   store = createStore({ listProjects: () => Promise.reject("odd") });
   await store.open();
   expect(store.getState()).toMatchObject({ phase: "blocked", problem: "Something went wrong." });
+});
+
+describe("a problem report", () => {
+  test("holds the failure behind the message, and nothing private", async () => {
+    store = createStore({
+      send: () => Promise.reject(new FeedbackError("unreachable", "No answer", { cause: "Error: socket closed" })),
+    });
+    await store.open();
+    store.setComment("Secret plans");
+    await store.send();
+    const report = store.describeProblem();
+    expect(report).toContain("Extension: 1.2.3 (0123abc)\nHelper: 1.2.3 (0123abc)\n");
+    expect(report).toContain('Showing: ready, "No answer"');
+    expect(report).toContain("Failed: unreachable");
+    expect(report).toContain("Caused by: Error: socket closed");
+    for (const text of ["Secret plans", "shop", "cart"]) expect(report).not.toContain(text);
+  });
+
+  test("can be made before anything answers, and keeps errors nothing handled", () => {
+    store.recordError(new TypeError("Bad event"));
+    const report = store.describeProblem();
+    expect(report).toContain("Helper: has not answered");
+    expect(report).toContain("Unhandled error\nTypeError: Bad event");
+  });
+
+  test("keeps the latest steps only", () => {
+    for (let step = 0; step < 60; step += 1) store.recordError(`step-${step}.`);
+    const report = store.describeProblem();
+    expect(report).not.toContain("step-9.");
+    expect(report).toContain("step-10.");
+    expect(report).toContain("step-59.");
+  });
 });
