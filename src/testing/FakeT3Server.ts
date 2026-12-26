@@ -4,6 +4,8 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 
+type FakeModelSelection = z.infer<typeof modelSelectionSchema>;
+
 export type FakeThread = {
   readonly threadId: string;
   readonly projectId: string;
@@ -11,6 +13,7 @@ export type FakeThread = {
   readonly status: string;
   readonly updatedAt: string;
   readonly parentThreadId: string | null;
+  readonly modelSelection: FakeModelSelection;
   settled: boolean;
 };
 
@@ -19,13 +22,30 @@ export type FakeDelivery = {
   readonly threadId: string;
   readonly message: string;
   readonly attachmentIds: readonly string[];
+  readonly modelSelection?: FakeModelSelection;
 };
 
 type PendingApproval = { readonly challenge: string; readonly redirectUri: string };
 type RouteHandler = (request: Request, url: URL) => Response | Promise<Response>;
 
 const PAGE_SIZE = 2;
+const modelSelectionSchema = z.object({
+  instanceId: z.string(),
+  model: z.string(),
+  options: z.array(z.object({ id: z.string(), value: z.union([z.string(), z.boolean()]) })).optional(),
+});
+const EFFORT_OPTIONS = [{ id: "effort", values: ["low", "medium", "high"], default: "medium" }];
+const PERSONAL_OPUS: FakeModelSelection = { instanceId: "claude", model: "opus" };
+const WORK_OPUS: FakeModelSelection = {
+  instanceId: "claude_work",
+  model: "opus",
+  options: [{ id: "effort", value: "high" }],
+};
 const attachmentsSchema = z.array(z.looseObject({ id: z.string() })).optional();
+
+function refuse(message: string): CallToolResult {
+  return { content: [{ type: "text", text: message }], isError: true };
+}
 
 function answer(value: Record<string, unknown>): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(value) }], structuredContent: value };
@@ -41,10 +61,48 @@ export class FakeT3Server {
   readonly launches = new Map<string, string>();
   readonly tokens = new Set<string>();
   readonly projects = [
-    { id: "project-shop", title: "shop", repositoryIdentity: { canonicalKey: "github.com/acme/shop" } },
-    { id: "project-old", title: "old", repositoryIdentity: null, archivedAt: "2026-01-01T00:00:00.000Z" },
-    { id: "project-admin", title: "admin", repositoryIdentity: null },
+    {
+      id: "project-shop",
+      title: "shop",
+      repositoryIdentity: { canonicalKey: "github.com/acme/shop" },
+      defaultModelSelection: null,
+    },
+    {
+      id: "project-old",
+      title: "old",
+      repositoryIdentity: null,
+      archivedAt: "2026-01-01T00:00:00.000Z",
+      defaultModelSelection: null,
+    },
+    { id: "project-admin", title: "admin", repositoryIdentity: null, defaultModelSelection: PERSONAL_OPUS },
+    { id: "project-docs", title: "docs", repositoryIdentity: null, defaultModelSelection: null },
   ];
+  readonly providers = [
+    {
+      providerInstanceId: "claude",
+      displayName: "Claude (personal)",
+      models: [
+        { id: "opus", label: "Claude Opus", options: EFFORT_OPTIONS },
+        { id: "haiku", label: "Claude Haiku" },
+      ],
+      constraints: [],
+    },
+    {
+      providerInstanceId: "claude_work",
+      displayName: "Claude (work)",
+      models: [{ id: "opus", label: "Claude Opus", options: EFFORT_OPTIONS }],
+      constraints: [],
+    },
+    { providerInstanceId: "codex", displayName: null, models: [{ id: "gpt" }], constraints: [] },
+    {
+      providerInstanceId: "grok",
+      displayName: "Grok",
+      models: [{ id: "grok-build", label: "Grok Build" }],
+      constraints: ["Provider instance is disabled."],
+    },
+  ];
+  /** Models that T3 Code names only when it is asked for them. */
+  readonly unlistedModels = [{ providerInstanceId: "claude", id: "opus-old", label: "Claude Opus (old)" }];
   readonly threads: FakeThread[] = [
     {
       threadId: "thread-search",
@@ -53,6 +111,7 @@ export class FakeT3Server {
       status: "running",
       updatedAt: "2026-12-19T10:00:00.000Z",
       parentThreadId: null,
+      modelSelection: PERSONAL_OPUS,
       settled: false,
     },
     {
@@ -62,6 +121,7 @@ export class FakeT3Server {
       status: "running",
       updatedAt: "2026-12-19T11:00:00.000Z",
       parentThreadId: "thread-search",
+      modelSelection: PERSONAL_OPUS,
       settled: false,
     },
     {
@@ -71,6 +131,7 @@ export class FakeT3Server {
       status: "completed",
       updatedAt: "2026-12-20T10:00:00.000Z",
       parentThreadId: null,
+      modelSelection: WORK_OPUS,
       settled: false,
     },
   ];
@@ -126,6 +187,20 @@ export class FakeT3Server {
 
   get endpoint(): string {
     return `${this.origin}/mcp`;
+  }
+
+  /** Adds a finished thread to a project. */
+  addThread(projectId: string, modelSelection: FakeModelSelection): void {
+    this.threads.push({
+      threadId: `thread-${this.threads.length + 1}`,
+      projectId,
+      title: "Earlier work",
+      status: "completed",
+      updatedAt: new Date().toISOString(),
+      parentThreadId: null,
+      modelSelection,
+      settled: true,
+    });
   }
 
   stop(): Promise<void> {
@@ -199,18 +274,44 @@ export class FakeT3Server {
         return answer({ projects: entries, nextCursor });
       },
     );
+    server.registerTool("t3_project_read", { inputSchema: { projectId: z.string() } }, ({ projectId }) => {
+      const project = this.projects.find((candidate) => candidate.id === projectId);
+      return project === undefined ? refuse("The project was not found.") : answer(project);
+    });
+    server.registerTool("orchestrator_capabilities", { inputSchema: { search: z.string().optional() } }, ({ search }) =>
+      answer({
+        providers: this.providers.map((provider) => ({
+          ...provider,
+          models:
+            search === undefined
+              ? provider.models
+              : [
+                  ...provider.models,
+                  ...this.unlistedModels.filter((model) => model.providerInstanceId === provider.providerInstanceId),
+                ].filter((model) => model.id.includes(search)),
+        })),
+      }),
+    );
+    server.registerTool("t3_thread_configure", { inputSchema: { threadId: z.string() } }, ({ threadId }) => {
+      const thread = this.threads.find((candidate) => candidate.threadId === threadId);
+      return thread === undefined
+        ? refuse("The thread was not found.")
+        : answer({ threadId, modelSelection: thread.modelSelection });
+    });
     server.registerTool(
       "t3_thread_list",
       {
         inputSchema: {
           projectId: z.string(),
-          settled: z.boolean(),
+          settled: z.boolean().optional(),
           cursor: z.number().optional(),
           limit: z.number().optional(),
         },
       },
       ({ projectId, settled, cursor }) => {
-        const threads = this.threads.filter((thread) => thread.projectId === projectId && thread.settled === settled);
+        const threads = this.threads
+          .filter((thread) => thread.projectId === projectId && (settled === undefined || thread.settled === settled))
+          .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
         const { entries, nextCursor } = this.#page(threads, cursor);
         return answer({ threads: entries, nextCursor });
       },
@@ -237,11 +338,19 @@ export class FakeT3Server {
           message: z.string(),
           clientRequestId: z.string(),
           attachments: attachmentsSchema,
+          modelSelection: modelSelectionSchema.optional(),
         },
       },
-      ({ projectId, title, message, clientRequestId, attachments }) => {
+      ({ projectId, title, message, clientRequestId, attachments, modelSelection: requested }) => {
         const existing = this.launches.get(clientRequestId);
         if (existing !== undefined) return answer({ threadId: existing });
+        const project = this.projects.find((candidate) => candidate.id === projectId);
+        const modelSelection = requested ?? project?.defaultModelSelection ?? null;
+        if (modelSelection === null) {
+          return refuse(
+            "Pass modelSelection: the project has no default model. orchestrator_capabilities lists providers and models.",
+          );
+        }
         const threadId = `thread-${this.threads.length + 1}`;
         this.launches.set(clientRequestId, threadId);
         this.threads.push({
@@ -251,9 +360,10 @@ export class FakeT3Server {
           status: "running",
           updatedAt: new Date().toISOString(),
           parentThreadId: null,
+          modelSelection,
           settled: false,
         });
-        return this.#deliver("t3_thread_launch", threadId, message, attachments);
+        return this.#deliver("t3_thread_launch", threadId, message, attachments, requested);
       },
     );
     server.registerTool(
@@ -277,8 +387,15 @@ export class FakeT3Server {
     threadId: string,
     message: string,
     attachments: z.infer<typeof attachmentsSchema> = [],
+    modelSelection?: FakeModelSelection,
   ): Promise<CallToolResult> {
-    this.deliveries.push({ tool, threadId, message, attachmentIds: attachments.map((attachment) => attachment.id) });
+    this.deliveries.push({
+      tool,
+      threadId,
+      message,
+      attachmentIds: attachments.map((attachment) => attachment.id),
+      ...(modelSelection === undefined ? {} : { modelSelection }),
+    });
     await this.confirmation;
     return answer({ threadId });
   }

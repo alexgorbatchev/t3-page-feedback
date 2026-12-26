@@ -12,13 +12,14 @@
 
 1. Press the toolbar button, or `Alt+Shift+F`. A side panel opens next to the page.
 2. Describe the problem. Select elements on the page to refer to them as `#1`, `#2`.
-3. Check the project and the thread, then press **Send** or `Cmd+Enter` (`Ctrl+Enter` on Linux).
+3. Check the project, the thread and, for a new thread, the model, then press **Send** or `Cmd+Enter` (`Ctrl+Enter` on Linux).
 
 # How it Really Works
 
 - **Project choice**: An app that names its repository selects its project. Otherwise the project last used on that site is selected, and on a first visit you choose it. If two T3 Code projects are checkouts of the same repository, you choose between them once.
 - **Thread choice**: The list holds the project's open threads, most recent first. **New thread** is selected on a first visit and whenever the last thread is closed. A new thread that continues an old one cannot be recognized, so select it once.
-- **New threads start immediately**, in the project's folder and with the project's defaults.
+- **New threads start immediately**, in the project's folder.
+- **Model choice**: A new thread uses the project's default model from T3 Code. A project without one gets the model, account and settings of its latest thread. If it has no threads either, you choose. Another project's model is never suggested, because it could belong to a different account.
 - **Page access**: The extension reads a page only after you press the toolbar button there. After you go to a different site, press it again.
 - **One tab at a time**: The panel sends nothing while another tab is in front, so feedback cannot carry the wrong page. Vivaldi shows one panel per window, so press the toolbar button again in each tab.
 - **Unsent comments are kept** for each tab until you send them or close the browser.
@@ -58,7 +59,7 @@ macOS blocks the helper if you download the archive with a browser instead of `c
 
 1. Open an app and press the **T3 Page Feedback** toolbar button.
 2. Press **Connect** and approve access in the T3 Code tab that opens.
-3. Go back to the app, choose its project, describe the problem and press **Send**.
+3. Go back to the app, choose its project, and a model if none is selected, describe the problem and press **Send**.
 
 # Configuration
 

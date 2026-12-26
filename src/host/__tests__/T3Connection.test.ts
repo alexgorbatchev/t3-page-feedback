@@ -92,6 +92,7 @@ describe("listing", () => {
     await connection.connect();
     expect(await connection.listProjects()).toEqual([
       { id: "project-admin", title: "admin", repository: null },
+      { id: "project-docs", title: "docs", repository: null },
       { id: "project-shop", title: "shop", repository: "github.com/acme/shop" },
     ]);
   });
@@ -100,6 +101,61 @@ describe("listing", () => {
     await connection.connect();
     const threads = await connection.listOpenThreads("project-shop");
     expect(threads.map((thread) => thread.id)).toEqual(["thread-cart", "thread-search"]);
+  });
+});
+
+describe("models for a new thread", () => {
+  const WORK_CHOICE = {
+    id: "claude_work/opus",
+    title: "Claude Opus",
+    detail: "Claude (work)",
+    selection: { instanceId: "claude_work", model: "opus", options: [{ id: "effort", value: "high" }] },
+  };
+
+  beforeEach(() => connection.connect());
+
+  test("suggests the account, model and settings of the project's latest thread, finished or not", async () => {
+    for (const thread of server.threads) thread.settled = true;
+    const { choices, suggestedId } = await connection.listModels("project-shop");
+    expect(suggestedId).toBe(WORK_CHOICE.id);
+    expect(choices).toContainEqual(WORK_CHOICE);
+    expect(choices.map((choice) => `${choice.title} · ${choice.detail}`)).toEqual([
+      "Claude Opus · Claude (personal)",
+      "Claude Haiku · Claude (personal)",
+      "Claude Opus · Claude (work)",
+      "gpt · codex",
+    ]);
+  });
+
+  test("prefers the project's default, and leaves it to T3 Code", async () => {
+    const { choices, suggestedId } = await connection.listModels("project-admin");
+    expect(suggestedId).toBe("default");
+    expect(choices[0]).toEqual({ id: "default", title: "Project default", detail: "Claude Opus", selection: null });
+  });
+
+  test("suggests nothing when the project says nothing", async () => {
+    expect((await connection.listModels("project-docs")).suggestedId).toBeNull();
+  });
+
+  test("finds a model that T3 Code leaves out of its list, and drops settings it does not have", async () => {
+    server.addThread("project-docs", {
+      instanceId: "claude",
+      model: "opus-old",
+      options: [{ id: "effort", value: "high" }],
+    });
+    const { choices, suggestedId } = await connection.listModels("project-docs");
+    expect(suggestedId).toBe("claude/opus-old");
+    expect(choices.find((choice) => choice.id === suggestedId)).toEqual({
+      id: "claude/opus-old",
+      title: "Claude Opus (old)",
+      detail: "Claude (personal)",
+      selection: { instanceId: "claude", model: "opus-old", options: [] },
+    });
+  });
+
+  test("does not suggest a provider that cannot run", async () => {
+    server.addThread("project-docs", { instanceId: "grok", model: "grok-build" });
+    expect((await connection.listModels("project-docs")).suggestedId).toBeNull();
   });
 });
 
@@ -136,11 +192,26 @@ describe("sending", () => {
   test("starts one thread when the same request is repeated", async () => {
     const feedback: Feedback = {
       ...THREAD_FEEDBACK,
-      target: { kind: "new", projectId: "project-shop", title: "The total is wrong" },
+      target: {
+        kind: "new",
+        projectId: "project-shop",
+        title: "The total is wrong",
+        model: { instanceId: "claude", model: "opus" },
+      },
     };
     const first = await connection.send(feedback);
     expect(await connection.send(feedback)).toEqual(first);
     expect(server.deliveries.map((delivery) => delivery.tool)).toEqual(["t3_thread_launch"]);
+    expect(server.deliveries).toMatchObject([{ modelSelection: { instanceId: "claude", model: "opus" } }]);
+  });
+
+  test("a new thread without a model uses the project's default, and says so when there is none", async () => {
+    const target = { kind: "new", title: "The total is wrong", model: null } as const;
+    await connection.send({ ...THREAD_FEEDBACK, target: { ...target, projectId: "project-admin" } });
+    expect(server.deliveries.map((delivery) => delivery.modelSelection)).toEqual([undefined]);
+    expect(
+      connection.send({ ...THREAD_FEEDBACK, requestId: "other", target: { ...target, projectId: "project-docs" } }),
+    ).rejects.toMatchObject({ code: "refused", message: expect.stringContaining("no default model") });
   });
 
   test("records which T3 Code answered, and nothing that was said", async () => {

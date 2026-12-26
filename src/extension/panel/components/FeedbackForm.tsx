@@ -16,7 +16,7 @@ import type { Destination } from "../../feedback/types";
 import type { ActionHandler, NumberHandler, TextHandler } from "../../types";
 import type { PanelState } from "../types";
 import { ElementList } from "./ElementList";
-import { ProjectPicker } from "./ProjectPicker";
+import { OptionPicker } from "./OptionPicker";
 
 type FlagHandler = (value: boolean) => void;
 type DestinationHandler = (destination: Destination) => void;
@@ -29,16 +29,31 @@ export type FeedbackFormProps = {
   readonly onScreenshotChange: FlagHandler;
   readonly onProjectSelect: TextHandler;
   readonly onDestinationSelect: DestinationHandler;
+  readonly onModelSelect: TextHandler;
   readonly onSend: ActionHandler;
 };
 
 /** T3 Code generates thread IDs as UUIDs, so this cannot be mistaken for one. */
 const NEW_THREAD_VALUE = "new";
 
+const FINDING_THREADS = "Finding open threads";
+const FINDING_MODELS = "Finding models";
+
 function explainSendBlock(state: PanelState): string | undefined {
   if (state.comment.trim() === "") return "Describe the problem first";
   if (state.projectId === null) return "Choose a project first";
-  return state.threads === null ? "Finding open threads" : undefined;
+  if (state.threads === null) return FINDING_THREADS;
+  if (state.destination.kind === "thread" || state.modelId !== null) return undefined;
+  return state.models === null ? FINDING_MODELS : "Choose a model first";
+}
+
+function describeModel({ models, modelId }: PanelState): string | undefined {
+  if (models === null) return FINDING_MODELS;
+  if (modelId === null) return "No model is set for this project in T3 Code, so choose one.";
+  const isFromThread =
+    modelId === models.suggestedId &&
+    models.choices.some((choice) => choice.id === modelId && choice.selection !== null);
+  return isFromThread ? "Same model and settings as this project's latest thread." : undefined;
 }
 
 export function FeedbackForm({
@@ -49,6 +64,7 @@ export function FeedbackForm({
   onScreenshotChange,
   onProjectSelect,
   onDestinationSelect,
+  onModelSelect,
   onSend,
 }: FeedbackFormProps): ReactElement {
   const id = useId();
@@ -59,7 +75,8 @@ export function FeedbackForm({
     if (problem !== null) actionsRef.current?.scrollIntoView({ block: "nearest" });
   }, [problem]);
   const isSending = state.phase === "sending";
-  const { destination, threads } = state;
+  const { destination, threads, models } = state;
+  const modelHelp = describeModel(state);
   const destinations: OptionSelectOption[] = [
     { value: NEW_THREAD_VALUE, label: "New thread" },
     ...(threads ?? []).map((thread) => ({ value: thread.id, label: thread.title })),
@@ -111,10 +128,12 @@ export function FeedbackForm({
         </Field>
         <Field>
           <FieldLabel htmlFor={`${id}-project`}>Project</FieldLabel>
-          <ProjectPicker
+          <OptionPicker
             id={`${id}-project`}
-            projects={state.projects}
-            projectId={state.projectId}
+            options={state.projects}
+            selectedId={state.projectId}
+            placeholder="Choose a project"
+            emptyText="No project matches."
             isDisabled={isSending}
             onSelect={onProjectSelect}
           />
@@ -135,11 +154,27 @@ export function FeedbackForm({
             />
             <FieldDescription id={`${id}-destination-help`}>
               {threads === null
-                ? "Finding open threads"
+                ? FINDING_THREADS
                 : destination.kind === "thread"
-                  ? "A busy thread gets this when it can take it."
+                  ? "The thread keeps its own model. If it is busy, it gets your feedback when it is ready."
                   : "Starts working as soon as you send."}
             </FieldDescription>
+          </Field>
+        )}
+        {state.projectId !== null && destination.kind === "new" && (
+          <Field>
+            <FieldLabel htmlFor={`${id}-model`}>Model</FieldLabel>
+            <OptionPicker
+              id={`${id}-model`}
+              options={models?.choices ?? []}
+              selectedId={state.modelId}
+              placeholder="Choose a model"
+              emptyText="No model matches."
+              isDisabled={isSending || models === null}
+              describedBy={modelHelp && `${id}-model-help`}
+              onSelect={onModelSelect}
+            />
+            {modelHelp && <FieldDescription id={`${id}-model-help`}>{modelHelp}</FieldDescription>}
           </Field>
         )}
         <div ref={actionsRef}>

@@ -72,6 +72,11 @@ test("feedback starts a thread, returns to it, and never reopens it", async () =
   const [launched] = server.deliveries;
   assert(launched);
   expect(launched.tool).toBe("t3_thread_launch");
+  expect(launched.modelSelection).toEqual({
+    instanceId: "claude_work",
+    model: "opus",
+    options: [{ id: "effort", value: "high" }],
+  });
   expect(readContext(launched.message)).toEqual({
     url: app.url.href,
     deployedCommit: "0123abc",

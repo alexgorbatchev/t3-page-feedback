@@ -29,6 +29,7 @@ Unit, story and end-to-end suites each enforce 90% line and function coverage of
 ## Contracts
 
 - **Destination**: never send to a closed thread and never pick another one silently. `T3Connection` checks that the thread is open immediately before sending; a closed one returns `thread-closed` and the person decides.
+- **Model**: T3 Code refuses a new thread without a model when the project has no default. Suggest one only from the same project, and otherwise make the person choose, because T3 Code can hold several accounts. T3 Code's MCP tools do not reveal a default model that is set for all projects.
 - **Uncertain delivery**: once a request may have reached T3 Code, a failure is `delivery-unknown`, not a failed send. T3 Code's `t3_thread_send_attachments` takes no retry key.
 - **Browser origins**: T3 Code's MCP endpoint rejects requests that carry a browser `Origin`. Do not strip the header in the extension; the helper is the supported path.
 - **Page access**: rely on `activeTab`. Do not add host permissions. Thread and project names stay in the panel and never reach the page.

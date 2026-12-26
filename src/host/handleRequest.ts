@@ -43,6 +43,8 @@ async function run(request: HostRequest, connection: IT3Connection): Promise<unk
       return connection.listProjects();
     case "threads":
       return connection.listOpenThreads(request.projectId);
+    case "models":
+      return connection.listModels(request.projectId);
     case "send":
       return connection.send(request.feedback);
   }

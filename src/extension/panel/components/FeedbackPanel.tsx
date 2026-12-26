@@ -38,6 +38,7 @@ export function FeedbackPanel({ store }: FeedbackPanelProps): ReactElement {
           onScreenshotChange={store.setHasScreenshot}
           onProjectSelect={store.selectProject}
           onDestinationSelect={store.selectDestination}
+          onModelSelect={store.selectModel}
           onSend={store.send}
         />
       ) : phase === "sent" ? (

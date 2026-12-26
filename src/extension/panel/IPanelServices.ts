@@ -1,4 +1,4 @@
-import type { Feedback, HostStatus, Project, SentFeedback, Thread } from "../../protocol/types";
+import type { Feedback, HostStatus, ModelList, Project, SentFeedback, Thread } from "../../protocol/types";
 import type { SiteMemory } from "../feedback/types";
 import type { PageDetails, PageElement } from "../page/types";
 
@@ -8,6 +8,7 @@ export interface IHostService {
   disconnect(): Promise<void>;
   listProjects(): Promise<Project[]>;
   listThreads(projectId: string): Promise<Thread[]>;
+  listModels(projectId: string): Promise<ModelList>;
   send(feedback: Feedback): Promise<SentFeedback>;
 }
 

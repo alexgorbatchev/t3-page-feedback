@@ -14,9 +14,36 @@ export const threadSchema = z.object({
   updatedAt: z.string(),
 });
 
+/** T3 Code's own form, passed back to it unchanged. */
+export const modelSelectionSchema = z.object({
+  instanceId: z.string(),
+  model: z.string(),
+  options: z.array(z.object({ id: z.string(), value: z.union([z.string(), z.boolean()]) })).optional(),
+});
+
+export const modelChoiceSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  /** The provider or account that runs the model. */
+  detail: z.string().optional(),
+  /** Null leaves the choice to the project's default in T3 Code. */
+  selection: modelSelectionSchema.nullable(),
+});
+
+export const modelListSchema = z.object({
+  choices: z.array(modelChoiceSchema),
+  /** Null when nothing about the project says which model or account it uses. */
+  suggestedId: z.string().nullable(),
+});
+
 export const targetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("thread"), projectId: z.string(), threadId: z.string() }),
-  z.object({ kind: z.literal("new"), projectId: z.string(), title: z.string().min(1) }),
+  z.object({
+    kind: z.literal("new"),
+    projectId: z.string(),
+    title: z.string().min(1),
+    model: modelSelectionSchema.nullable(),
+  }),
 ]);
 
 export const feedbackSchema = z.object({
@@ -39,6 +66,7 @@ export const requestSchema = z.discriminatedUnion("method", [
   z.object({ id: z.string(), method: z.literal("disconnect") }),
   z.object({ id: z.string(), method: z.literal("projects") }),
   z.object({ id: z.string(), method: z.literal("threads"), projectId: z.string() }),
+  z.object({ id: z.string(), method: z.literal("models"), projectId: z.string() }),
   z.object({ id: z.string(), method: z.literal("send"), feedback: feedbackSchema }),
 ]);
 

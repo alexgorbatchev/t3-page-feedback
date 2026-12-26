@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { modelSelectionSchema } from "../protocol/schemas";
 
 const repositorySchema = z.object({ canonicalKey: z.string() });
 
@@ -28,6 +29,26 @@ export const t3ThreadPageSchema = z.object({
   threads: z.array(t3ThreadSchema),
   nextCursor: z.number().nullish(),
 });
+
+export const t3ProjectDefaultSchema = z.object({ defaultModelSelection: modelSelectionSchema.nullish() });
+
+export const t3ThreadModelSchema = z.object({ modelSelection: modelSelectionSchema });
+
+const t3ModelSchema = z.object({
+  id: z.string(),
+  label: z.string().optional(),
+  options: z.array(z.object({ id: z.string(), values: z.array(z.union([z.string(), z.boolean()])) })).optional(),
+});
+
+const t3ProviderSchema = z.object({
+  providerInstanceId: z.string(),
+  displayName: z.string().nullable(),
+  models: z.array(t3ModelSchema),
+  /** Reasons why the provider cannot run now, such as being disabled or signed out. */
+  constraints: z.array(z.string()),
+});
+
+export const t3CapabilitiesSchema = z.object({ providers: z.array(t3ProviderSchema) });
 
 export const t3UploadSchema = z.object({
   attachmentId: z.string(),

@@ -25,6 +25,8 @@ const INITIAL_STATE: PanelState = {
   projectId: null,
   threads: null,
   destination: NEW_THREAD,
+  models: null,
+  modelId: null,
   comment: "",
   elements: [],
   isPicking: false,
@@ -41,7 +43,10 @@ const PHASE_BY_CODE: Partial<Record<FeedbackError["code"], PanelPhase>> = {
 /** Holds one piece of feedback from the first click until it reaches a thread. */
 export class PanelStore implements IPageListener {
   #state = INITIAL_STATE;
+  #origin: string | undefined;
+  /** What was used last on this site, replaced by what the person chooses in this panel. */
   #memory = EMPTY_MEMORY;
+  #chosenModelId: string | undefined;
   #attempt: Attempt | undefined;
   readonly #log: ProblemLog;
   readonly #listeners = new Set<ActionHandler>();
@@ -69,7 +74,12 @@ export class PanelStore implements IPageListener {
     await this.#guard(async () => {
       const page = await this.services.page.readDetails();
       this.#update({ page });
-      this.#memory = await this.services.memory.read(new URL(page.url).origin);
+      const { origin } = new URL(page.url);
+      if (origin !== this.#origin) {
+        this.#memory = await this.services.memory.read(origin);
+        this.#chosenModelId = undefined;
+        this.#origin = origin;
+      }
       // Vivaldi reloads the panel when the person comes back from another tab's panel.
       if (this.#state.comment === "") this.#update({ comment: await this.services.memory.readDraft() });
       const helper = await this.services.host.readStatus();
@@ -80,8 +90,8 @@ export class PanelStore implements IPageListener {
       }
       const projects = await this.services.host.listProjects();
       const project = chooseProject({ projects, page, memory: this.#memory });
-      this.#update({ phase: "ready", projects, projectId: project?.id ?? null });
-      if (project !== null) await this.#loadThreads(project.id);
+      this.#update({ phase: "ready", projects });
+      await this.#enterProject(project?.id ?? null);
     });
   };
 
@@ -101,12 +111,23 @@ export class PanelStore implements IPageListener {
   };
 
   readonly selectProject = async (projectId: string): Promise<void> => {
-    this.#update({ projectId, threads: null, destination: NEW_THREAD, problem: null });
-    await this.#guard(() => this.#loadThreads(projectId));
+    this.#memory = { projectId, threadId: null };
+    this.#chosenModelId = undefined;
+    this.#update({ problem: null });
+    await this.#guard(() => this.#enterProject(projectId));
   };
 
   readonly selectDestination = (destination: Destination): void => {
+    this.#memory = {
+      projectId: this.#state.projectId,
+      threadId: destination.kind === "thread" ? destination.threadId : null,
+    };
     this.#update({ destination, problem: null });
+  };
+
+  readonly selectModel = (modelId: string): void => {
+    this.#chosenModelId = modelId;
+    this.#update({ modelId, problem: null });
   };
 
   readonly setComment = (comment: string): void => {
@@ -128,8 +149,10 @@ export class PanelStore implements IPageListener {
   };
 
   readonly send = async (): Promise<void> => {
-    const { projectId, destination, comment, elements, hasScreenshot, phase } = this.#state;
-    if (phase !== "ready" || projectId === null || comment.trim() === "") return;
+    const { projectId, threads, destination, models, modelId, comment, elements, hasScreenshot, phase } = this.#state;
+    if (phase !== "ready" || projectId === null || threads === null || comment.trim() === "") return;
+    const model = models?.choices.find((choice) => choice.id === modelId);
+    if (destination.kind === "new" && model === undefined) return;
     this.#update({ phase: "sending", problem: null });
     await this.#guard(async () => {
       await this.services.page.requireVisible();
@@ -139,7 +162,7 @@ export class PanelStore implements IPageListener {
       const target: Target =
         destination.kind === "thread"
           ? { kind: "thread", projectId, threadId: destination.threadId }
-          : { kind: "new", projectId, title: createThreadTitle(comment) };
+          : { kind: "new", projectId, title: createThreadTitle(comment), model: model?.selection ?? null };
       const sent = await this.services.host.send({
         requestId: this.#requestIdFor(JSON.stringify([target, message, hasScreenshot])),
         target,
@@ -182,11 +205,26 @@ export class PanelStore implements IPageListener {
     return this.#attempt.requestId;
   }
 
+  async #enterProject(projectId: string | null): Promise<void> {
+    if (projectId !== this.#state.projectId) {
+      this.#update({ projectId, threads: null, destination: NEW_THREAD, models: null, modelId: null });
+    }
+    if (projectId === null) return;
+    await Promise.all([this.#loadThreads(projectId), this.#loadModels(projectId)]);
+  }
+
   async #loadThreads(projectId: string): Promise<void> {
     const threads = await this.services.host.listThreads(projectId);
     // A slower answer for the previous project must not replace the current one's threads.
     if (this.#state.projectId !== projectId) return;
     this.#update({ threads, destination: chooseDestination({ threads, memory: this.#memory }) });
+  }
+
+  async #loadModels(projectId: string): Promise<void> {
+    const models = await this.services.host.listModels(projectId);
+    if (this.#state.projectId !== projectId) return;
+    const chosen = models.choices.find((choice) => choice.id === this.#chosenModelId);
+    this.#update({ models, modelId: chosen?.id ?? models.suggestedId });
   }
 
   async #guard(work: Work): Promise<void> {

@@ -34,6 +34,8 @@ export class ProblemLog {
       `Project chosen: ${state.projectId === null ? "no" : "yes"}`,
       `Destination: ${state.destination.kind}`,
       `Open threads: ${state.threads?.length ?? "not loaded"}`,
+      `Models: ${state.models?.choices.length ?? "not loaded"}`,
+      `Model chosen: ${state.modelId === null ? "no" : "yes"}`,
       `Elements: ${state.elements.length}`,
       `Screenshot: ${state.hasScreenshot ? "on" : "off"}`,
       `Helper log: ~/${HELPER_LOG_PATH}`,

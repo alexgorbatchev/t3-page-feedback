@@ -2,13 +2,22 @@ import { z } from "zod";
 import { NATIVE_HOST_NAME } from "../../../protocol/constants";
 import { FeedbackError } from "../../../protocol/FeedbackError";
 import {
+  modelListSchema,
   projectSchema,
   responseSchema,
   sentFeedbackSchema,
   statusSchema,
   threadSchema,
 } from "../../../protocol/schemas";
-import type { Feedback, HostRequest, HostStatus, Project, SentFeedback, Thread } from "../../../protocol/types";
+import type {
+  Feedback,
+  HostRequest,
+  HostStatus,
+  ModelList,
+  Project,
+  SentFeedback,
+  Thread,
+} from "../../../protocol/types";
 import type { IHostService } from "../IPanelServices";
 
 /** What Chrome says about a helper that it started. Every other reason means that the helper is not registered properly. */
@@ -44,6 +53,10 @@ export class HostClient implements IHostService {
 
   async listThreads(projectId: string): Promise<Thread[]> {
     return z.array(threadSchema).parse(await this.#request({ method: "threads", projectId }));
+  }
+
+  async listModels(projectId: string): Promise<ModelList> {
+    return modelListSchema.parse(await this.#request({ method: "models", projectId }));
   }
 
   async send(feedback: Feedback): Promise<SentFeedback> {

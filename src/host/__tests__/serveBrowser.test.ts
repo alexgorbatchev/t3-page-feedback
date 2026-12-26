@@ -15,6 +15,7 @@ const CONNECTION: IT3Connection = {
   listOpenThreads: async () => {
     throw new FeedbackError("not-connected", "Connect to T3 Code first.");
   },
+  listModels: async () => ({ choices: [], suggestedId: null }),
   send: async () => ({ threadId: "thread", url: null }),
 };
 
@@ -53,14 +54,16 @@ describe("serveBrowser", () => {
         { id: "2", method: "connect" },
         { id: "3", method: "projects" },
         { id: "4", method: "send", feedback },
+        { id: "5", method: "models", projectId: "project" },
       ]),
     ).toEqual([
       { id: "1", ok: true, value: { isConnected: true, endpoint: CONNECTION.endpoint, version: "development" } },
       { id: "2", ok: true, value: null },
       { id: "3", ok: true, value: [{ id: "project", title: "shop", repository: null }] },
       { id: "4", ok: true, value: { threadId: "thread", url: null } },
+      { id: "5", ok: true, value: { choices: [], suggestedId: null } },
     ]);
-    expect(log).toHaveLength(4);
+    expect(log).toHaveLength(5);
     expect(log.join("\n")).not.toContain("Too small");
   });
 

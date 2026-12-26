@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { FeedbackForm } from "../FeedbackForm";
-import { fixture_elements, fixture_readyState } from "./fixtures";
+import { fixture_elements, fixture_models, fixture_readyState } from "./fixtures";
 
 const meta: Meta<typeof FeedbackForm> = {
   component: FeedbackForm,
@@ -14,6 +14,7 @@ const meta: Meta<typeof FeedbackForm> = {
     onScreenshotChange: fn(),
     onProjectSelect: fn(),
     onDestinationSelect: fn(),
+    onModelSelect: fn(),
     onSend: fn(),
   },
 };
@@ -58,10 +59,62 @@ export const NoProject: Story = {
   },
 };
 
-export const LoadingThreads: Story = {
-  args: { state: { ...fixture_readyState, threads: null } },
+export const Loading: Story = {
+  args: { state: { ...fixture_readyState, threads: null, models: null, modelId: null } },
   play: async ({ canvas }) => {
     await expect(canvas.getByLabelText("Send to")).toBeDisabled();
+    await expect(canvas.getByLabelText("Model")).toBeDisabled();
+  },
+};
+
+export const NewThread: Story = {
+  args: { state: { ...fixture_readyState, comment: "Too small" } },
+  play: async ({ args, canvas }) => {
+    await expect(canvas.getByLabelText("Model")).toHaveValue("Claude Opus · Claude (work)");
+    await expect(canvas.getByLabelText("Model")).toHaveAccessibleDescription(/latest thread/);
+    await userEvent.click(canvas.getByLabelText("Model"));
+    await userEvent.click(await within(document.body).findByRole("option", { name: /Claude \(personal\)/ }));
+    await expect(args.onModelSelect).toHaveBeenCalledWith("claude/opus");
+  },
+};
+
+export const ProjectDefaultModel: Story = {
+  args: {
+    state: {
+      ...fixture_readyState,
+      models: {
+        choices: [{ id: "default", title: "Project default", detail: "Claude Opus", selection: null }],
+        suggestedId: "default",
+      },
+      modelId: "default",
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByLabelText("Model")).toHaveValue("Project default · Claude Opus");
+    await expect(canvas.getByLabelText("Model")).not.toHaveAccessibleDescription();
+  },
+};
+
+export const NoSuggestedModel: Story = {
+  args: {
+    state: {
+      ...fixture_readyState,
+      comment: "Too small",
+      models: { ...fixture_models, suggestedId: null },
+      modelId: null,
+    },
+  },
+  play: async ({ args, canvas }) => {
+    await expect(canvas.getByLabelText("Model")).toHaveValue("");
+    await userEvent.click(canvas.getByRole("button", { name: "Send" }));
+    await expect(args.onSend).not.toHaveBeenCalled();
+  },
+};
+
+export const ExistingThread: Story = {
+  args: { state: { ...fixture_readyState, destination: { kind: "thread", threadId: "thread-cart" } } },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByLabelText("Model")).not.toBeInTheDocument();
   },
 };
 

@@ -97,7 +97,64 @@ describe("choosing where feedback goes", () => {
   });
 });
 
+describe("choosing a model for a new thread", () => {
+  test("sends the suggested one with its settings, or the one the person chose", async () => {
+    await store.open();
+    store.setComment("Wrong total");
+    await store.send();
+    await store.startAnother();
+    store.selectDestination({ kind: "new" });
+    store.selectModel("claude/opus");
+    store.setComment("Wrong again");
+    await store.send();
+    expect(sent.map((feedback) => feedback.target)).toMatchObject([
+      { model: { instanceId: "claude_work", model: "opus", options: [{ id: "effort", value: "high" }] } },
+      { model: { instanceId: "claude", model: "opus" } },
+    ]);
+  });
+
+  test("sends nothing until there is one, except to an open thread", async () => {
+    const { choices } = await services.host.listModels("project-shop");
+    store = createStore({ listModels: async () => ({ choices, suggestedId: null }) });
+    await store.open();
+    store.setComment("Wrong total");
+    await store.send();
+    expect(sent).toEqual([]);
+    store.selectDestination({ kind: "thread", threadId: "thread-cart" });
+    await store.send();
+    expect(sent).toHaveLength(1);
+  });
+});
+
+describe("going to another page of the same app", () => {
+  test("keeps the project, thread and model the person chose", async () => {
+    await store.open();
+    store.selectDestination({ kind: "thread", threadId: "thread-search" });
+    store.onNavigated();
+    await Bun.sleep(1);
+    expect(store.getState()).toMatchObject({
+      phase: "ready",
+      destination: { kind: "thread", threadId: "thread-search" },
+    });
+    store.selectDestination({ kind: "new" });
+    store.selectModel("claude/opus");
+    store.onNavigated();
+    await Bun.sleep(1);
+    expect(store.getState()).toMatchObject({ phase: "ready", destination: { kind: "new" }, modelId: "claude/opus" });
+  });
+});
+
 describe("sending", () => {
+  test("waits for the open threads, so that it cannot miss the one used last", async () => {
+    store = createStore({ listThreads: () => Promise.withResolvers<Thread[]>().promise });
+    void store.open();
+    await Bun.sleep(1);
+    store.setComment("Wrong total");
+    await store.send();
+    expect(store.getState()).toMatchObject({ phase: "ready", modelId: "claude_work/opus" });
+    expect(sent).toEqual([]);
+  });
+
   test("does nothing until there is a comment", async () => {
     await store.open();
     store.setComment("  ");

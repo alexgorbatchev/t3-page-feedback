@@ -1,7 +1,7 @@
 import type { Feedback } from "../../../../protocol/types";
 import type { SiteMemory } from "../../../feedback/types";
 import type { IPageListener, IPanelServices } from "../../IPanelServices";
-import { fixture_elements, fixture_page, fixture_projects, fixture_threads } from "./fixtures";
+import { fixture_elements, fixture_models, fixture_page, fixture_projects, fixture_threads } from "./fixtures";
 
 type SendHandler = (feedback: Feedback) => void;
 
@@ -23,6 +23,7 @@ export function createServices(onSend: SendHandler): IPanelServices {
       },
       listProjects: async () => fixture_projects,
       listThreads: async () => fixture_threads,
+      listModels: async () => fixture_models,
       send: async (feedback) => {
         onSend(feedback);
         return { threadId: "thread-cart", url: "https://app.t3.codes/threads/environment/thread-cart" };

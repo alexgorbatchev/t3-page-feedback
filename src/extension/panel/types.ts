@@ -1,4 +1,4 @@
-import type { HostStatus, Project, SentFeedback, Thread } from "../../protocol/types";
+import type { HostStatus, ModelList, Project, SentFeedback, Thread } from "../../protocol/types";
 import type { Destination } from "../feedback/types";
 import type { PageDetails, PageElement } from "../page/types";
 
@@ -23,6 +23,10 @@ export type PanelState = {
   /** Null while the project's threads are loading. */
   readonly threads: readonly Thread[] | null;
   readonly destination: Destination;
+  /** Null while the models for a new thread are loading. */
+  readonly models: ModelList | null;
+  /** Null until there is a choice, which the person has to make when nothing is suggested. */
+  readonly modelId: string | null;
   readonly comment: string;
   readonly elements: readonly PageElement[];
   readonly isPicking: boolean;

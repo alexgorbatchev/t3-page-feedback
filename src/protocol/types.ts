@@ -2,6 +2,9 @@ import type { z } from "zod";
 import type {
   failureSchema,
   feedbackSchema,
+  modelChoiceSchema,
+  modelListSchema,
+  modelSelectionSchema,
   projectSchema,
   requestSchema,
   responseSchema,
@@ -13,6 +16,9 @@ import type {
 
 export type Project = z.infer<typeof projectSchema>;
 export type Thread = z.infer<typeof threadSchema>;
+export type ModelSelection = z.infer<typeof modelSelectionSchema>;
+export type ModelChoice = z.infer<typeof modelChoiceSchema>;
+export type ModelList = z.infer<typeof modelListSchema>;
 export type Target = z.infer<typeof targetSchema>;
 export type Feedback = z.infer<typeof feedbackSchema>;
 export type SentFeedback = z.infer<typeof sentFeedbackSchema>;

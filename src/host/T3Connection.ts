@@ -4,16 +4,20 @@ import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import type { z } from "zod";
 import { describeError } from "../protocol/describeError";
 import { FeedbackError } from "../protocol/FeedbackError";
-import type { Feedback, Project, SentFeedback, Thread } from "../protocol/types";
+import type { Feedback, ModelList, ModelSelection, Project, SentFeedback, Thread } from "../protocol/types";
 import { VERSION } from "../version";
 import type { ICredentialStore } from "./ICredentialStore";
 import type { IHelperLog } from "./IHelperLog";
 import type { IT3Connection } from "./IT3Connection";
+import { listModelChoices } from "./listModelChoices";
 import { signIn } from "./signIn";
 import {
+  t3CapabilitiesSchema,
   t3DeliverySchema,
   t3EnvironmentSchema,
+  t3ProjectDefaultSchema,
   t3ProjectPageSchema,
+  t3ThreadModelSchema,
   t3ThreadPageSchema,
   t3UploadSchema,
 } from "./t3Schemas";
@@ -31,7 +35,7 @@ type Interruption = "unreachable" | "delivery-unknown";
 
 /** Reads and messages threads through T3 Code's MCP endpoint, as an outside client the person approved. */
 export class T3Connection implements IT3Connection {
-  #client: Client | undefined;
+  #client: Promise<Client> | undefined;
 
   constructor(
     readonly endpoint: string,
@@ -118,6 +122,36 @@ export class T3Connection implements IT3Connection {
     return threads.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
   }
 
+  async listModels(projectId: string): Promise<ModelList> {
+    const [{ defaultModelSelection }, latest, { providers }] = await Promise.all([
+      this.#call("t3_project_read", { projectId }, t3ProjectDefaultSchema),
+      this.#readLatestModel(projectId),
+      this.#call("orchestrator_capabilities", {}, t3CapabilitiesSchema),
+    ]);
+    const latestProvider = providers.find((provider) => provider.providerInstanceId === latest?.instanceId);
+    if (latest !== null && latestProvider?.models.every((model) => model.id !== latest.model)) {
+      // T3 Code leaves less common models out of the list until they are searched for.
+      const found = await this.#call("orchestrator_capabilities", { search: latest.model }, t3CapabilitiesSchema);
+      const models =
+        found.providers.find((provider) => provider.providerInstanceId === latest.instanceId)?.models ?? [];
+      latestProvider.models.push(...models.filter((model) => model.id === latest.model));
+    }
+    return listModelChoices({ providers, projectDefault: defaultModelSelection ?? null, latest });
+  }
+
+  /** The model of the project's most recent thread, finished ones included. */
+  async #readLatestModel(projectId: string): Promise<ModelSelection | null> {
+    const { threads } = await this.#call("t3_thread_list", { projectId, limit: PAGE_SIZE }, t3ThreadPageSchema);
+    const latest = threads.find((thread) => !thread.parentThreadId);
+    if (latest === undefined) return null;
+    const { modelSelection } = await this.#call(
+      "t3_thread_configure",
+      { threadId: latest.threadId },
+      t3ThreadModelSchema,
+    );
+    return modelSelection;
+  }
+
   async send(feedback: Feedback): Promise<SentFeedback> {
     const { target } = feedback;
     if (target.kind === "thread") {
@@ -140,7 +174,14 @@ export class T3Connection implements IT3Connection {
     if (target.kind === "new") {
       return this.#call(
         "t3_thread_launch",
-        { projectId: target.projectId, title: target.title, message, attachments, clientRequestId: requestId },
+        {
+          projectId: target.projectId,
+          title: target.title,
+          message,
+          attachments,
+          clientRequestId: requestId,
+          ...(target.model === null ? {} : { modelSelection: target.model }),
+        },
         t3DeliverySchema,
         "delivery-unknown",
       );
@@ -212,8 +253,18 @@ export class T3Connection implements IT3Connection {
     return output.parse(result.structuredContent ?? JSON.parse(text));
   }
 
-  async #openClient(): Promise<Client> {
+  /** Requests that arrive together share one connection. */
+  #openClient(): Promise<Client> {
     if (this.#client !== undefined) return this.#client;
+    const client = this.#startClient();
+    this.#client = client;
+    client.catch(() => {
+      if (this.#client === client) this.#client = undefined;
+    });
+    return client;
+  }
+
+  async #startClient(): Promise<Client> {
     const token = await this.credentials.read(this.endpoint);
     if (token === null) throw new FeedbackError("not-connected", "Connect to T3 Code first.");
     const client = new Client({ name: "t3-page-feedback", version: VERSION });
@@ -227,14 +278,16 @@ export class T3Connection implements IT3Connection {
     }
     const server = client.getServerVersion();
     this.helperLog.write(`Connected to ${server?.name} ${server?.version}`);
-    this.#client = client;
     return client;
   }
 
   async #closeClient(): Promise<void> {
     const client = this.#client;
     this.#client = undefined;
-    await client?.close();
+    await client?.then(
+      (open) => open.close(),
+      () => undefined,
+    );
   }
 
   #describe(error: unknown, interrupted: Interruption = "unreachable"): FeedbackError {

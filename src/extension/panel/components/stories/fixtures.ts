@@ -1,4 +1,4 @@
-import type { Project, Thread } from "../../../../protocol/types";
+import type { ModelList, Project, Thread } from "../../../../protocol/types";
 import type { PageDetails, PageElement } from "../../../page/types";
 import type { PanelState } from "../../types";
 
@@ -11,6 +11,24 @@ export const fixture_threads: Thread[] = [
   { id: "thread-cart", title: "Fix the cart total", status: "completed", updatedAt: "2026-12-20T10:00:00.000Z" },
   { id: "thread-search", title: "Rebuild search", status: "running", updatedAt: "2026-12-19T10:00:00.000Z" },
 ];
+
+export const fixture_models: ModelList = {
+  choices: [
+    {
+      id: "claude/opus",
+      title: "Claude Opus",
+      detail: "Claude (personal)",
+      selection: { instanceId: "claude", model: "opus" },
+    },
+    {
+      id: "claude_work/opus",
+      title: "Claude Opus",
+      detail: "Claude (work)",
+      selection: { instanceId: "claude_work", model: "opus", options: [{ id: "effort", value: "high" }] },
+    },
+  ],
+  suggestedId: "claude_work/opus",
+};
 
 export const fixture_page: PageDetails = {
   url: "https://shop.example.com/cart",
@@ -50,6 +68,8 @@ export const fixture_readyState: PanelState = {
   projectId: "project-shop",
   threads: fixture_threads,
   destination: { kind: "new" },
+  models: fixture_models,
+  modelId: "claude_work/opus",
   comment: "",
   elements: [],
   isPicking: false,
