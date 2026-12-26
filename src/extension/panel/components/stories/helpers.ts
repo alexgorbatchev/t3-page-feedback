@@ -9,6 +9,7 @@ type SendHandler = (feedback: Feedback) => void;
 export function createServices(onSend: SendHandler): IPanelServices {
   let isConnected = false;
   let listener: IPageListener | undefined;
+  let draft = "";
   const memories = new Map<string, SiteMemory>();
   return {
     environment: { version: "1.2.3 (0123abc)", browser: "Chrome" },
@@ -32,6 +33,7 @@ export function createServices(onSend: SendHandler): IPanelServices {
         listener = next;
       },
       readDetails: async () => fixture_page,
+      requireVisible: async () => undefined,
       startPicking: async () => {
         for (const element of fixture_elements.slice(0, 1)) listener?.onPicked(element);
         listener?.onPickingEnded();
@@ -45,6 +47,10 @@ export function createServices(onSend: SendHandler): IPanelServices {
       read: async (origin) => memories.get(origin) ?? { projectId: null, threadId: null },
       write: async (origin, memory) => {
         memories.set(origin, memory);
+      },
+      readDraft: async () => draft,
+      writeDraft: async (comment) => {
+        draft = comment;
       },
     },
   };

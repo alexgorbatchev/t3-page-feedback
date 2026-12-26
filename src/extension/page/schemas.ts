@@ -21,6 +21,8 @@ export const pageDetailsSchema = z.object({
 
 export const pageEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("details"), details: pageDetailsSchema }),
+  /** The page is painted the way a screenshot should show it. */
+  z.object({ type: z.literal("capture-ready") }),
   z.object({ type: z.literal("picked"), element: pageElementSchema }),
   z.object({ type: z.literal("picking-ended") }),
 ]);

@@ -70,6 +70,8 @@ export class PanelStore implements IPageListener {
       const page = await this.services.page.readDetails();
       this.#update({ page });
       this.#memory = await this.services.memory.read(new URL(page.url).origin);
+      // Vivaldi reloads the panel when the person comes back from another tab's panel.
+      if (this.#state.comment === "") this.#update({ comment: await this.services.memory.readDraft() });
       const helper = await this.services.host.readStatus();
       this.#update({ helper });
       if (!helper.isConnected) {
@@ -107,7 +109,10 @@ export class PanelStore implements IPageListener {
     this.#update({ destination, problem: null });
   };
 
-  readonly setComment = (comment: string): void => this.#update({ comment });
+  readonly setComment = (comment: string): void => {
+    this.#update({ comment });
+    this.services.memory.writeDraft(comment).catch(this.recordError);
+  };
 
   readonly setHasScreenshot = (hasScreenshot: boolean): void => this.#update({ hasScreenshot });
 
@@ -127,6 +132,7 @@ export class PanelStore implements IPageListener {
     if (phase !== "ready" || projectId === null || comment.trim() === "") return;
     this.#update({ phase: "sending", problem: null });
     await this.#guard(async () => {
+      await this.services.page.requireVisible();
       // The address can change without a page load, so it is read again now.
       const page = await this.services.page.readDetails();
       const message = composeMessage({ comment, elements, page, hasScreenshot });
@@ -146,6 +152,7 @@ export class PanelStore implements IPageListener {
       // The feedback has arrived, so neither of these may report a failed send.
       await Promise.all([
         this.services.memory.write(new URL(page.url).origin, this.#memory).catch(this.recordError),
+        this.services.memory.writeDraft("").catch(this.recordError),
         this.services.page.clearMarkers().catch(this.recordError),
       ]);
     });

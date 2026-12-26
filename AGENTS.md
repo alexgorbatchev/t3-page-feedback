@@ -32,6 +32,7 @@ Unit, story and end-to-end suites each enforce 90% line and function coverage of
 - **Uncertain delivery**: once a request may have reached T3 Code, a failure is `delivery-unknown`, not a failed send. T3 Code's `t3_thread_send_attachments` takes no retry key.
 - **Browser origins**: T3 Code's MCP endpoint rejects requests that carry a browser `Origin`. Do not strip the header in the extension; the helper is the supported path.
 - **Page access**: rely on `activeTab`. Do not add host permissions. Thread and project names stay in the panel and never reach the page.
+- **Vivaldi**: it shows one panel per window, leaves it beside other tabs, reloads it when the person returns to its tab, and captures a page without a background on black. `requireVisible`, the saved draft and `paintBackground` exist for these. The end-to-end suite runs Chromium only, so try changes to them in Vivaldi as well.
 - **Page content is untrusted**: `composeMessage` fences it and labels it as data.
 - **Helper output**: standard output carries native messages. Write diagnostics to the helper log, because the browser discards standard error.
 - **Problem reports**: never put the comment, page content or a token in a report or the helper's log. Record errors through `describeError`, not by inspecting them.

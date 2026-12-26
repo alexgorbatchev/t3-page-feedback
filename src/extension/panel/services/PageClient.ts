@@ -12,6 +12,7 @@ export class PageClient implements IPageService {
   #port: chrome.runtime.Port | undefined;
   #listener: IPageListener | undefined;
   #details: PromiseWithResolvers<PageDetails> | undefined;
+  #capture: PromiseWithResolvers<void> | undefined;
 
   constructor(private readonly tabId: number) {
     chrome.tabs.onUpdated.addListener((updatedTabId, change) => {
@@ -30,7 +31,8 @@ export class PageClient implements IPageService {
     return details.promise;
   }
 
-  startPicking(): Promise<void> {
+  async startPicking(): Promise<void> {
+    await this.requireVisible();
     return this.#post({ type: "start-picking" });
   }
 
@@ -46,20 +48,35 @@ export class PageClient implements IPageService {
     return this.#post({ type: "clear-markers" });
   }
 
+  async requireVisible(): Promise<void> {
+    const { active } = await chrome.tabs.get(this.tabId);
+    if (active) return;
+    throw new FeedbackError(
+      "refused",
+      "This panel belongs to another tab. Go back to that tab, or press the T3 Page Feedback button on this one.",
+    );
+  }
+
   async capture(): Promise<string> {
-    const tab = await chrome.tabs.get(this.tabId);
-    // Chrome captures whichever tab is in front, which must be the one the feedback is about.
-    if (!tab.active) throw new FeedbackError("refused", "Switch back to the page to include its screenshot.");
-    const image = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" }).catch((error: unknown) => {
-      throw new FeedbackError(
-        "refused",
-        "Chrome could not capture this page. Turn off the screenshot to send without it.",
-        {
-          cause: error,
-        },
-      );
-    });
-    return image.slice(DATA_URL_PREFIX.length);
+    const ready = Promise.withResolvers<void>();
+    this.#capture = ready;
+    await this.#post({ type: "prepare-capture" });
+    await ready.promise;
+    try {
+      // The browser captures whichever tab is in front, which must be the one the feedback is about.
+      await this.requireVisible();
+      const { windowId } = await chrome.tabs.get(this.tabId);
+      const image = await chrome.tabs.captureVisibleTab(windowId, { format: "png" }).catch((error: unknown) => {
+        throw new FeedbackError(
+          "refused",
+          "The browser could not capture this page. Turn off the screenshot to send without it.",
+          { cause: error },
+        );
+      });
+      return image.slice(DATA_URL_PREFIX.length);
+    } finally {
+      await this.#post({ type: "finish-capture" });
+    }
   }
 
   async #post(command: PageCommand): Promise<void> {
@@ -81,8 +98,11 @@ export class PageClient implements IPageService {
     port.onMessage.addListener((message: unknown) => this.#receive(message));
     port.onDisconnect.addListener(() => {
       if (this.#port === port) this.#port = undefined;
-      this.#details?.reject(new FeedbackError("unreachable", "The page changed before it could be read. Try again."));
+      const error = new FeedbackError("unreachable", "The page changed before it could be read. Try again.");
+      this.#details?.reject(error);
       this.#details = undefined;
+      this.#capture?.reject(error);
+      this.#capture = undefined;
     });
     this.#port = port;
     return port;
@@ -94,6 +114,10 @@ export class PageClient implements IPageService {
       case "details":
         this.#details?.resolve(event.details);
         this.#details = undefined;
+        break;
+      case "capture-ready":
+        this.#capture?.resolve();
+        this.#capture = undefined;
         break;
       case "picked":
         this.#listener?.onPicked(event.element);

@@ -15,7 +15,7 @@ const store = new PanelStore({
   environment: { version: VERSION, browser: navigator.userAgent },
   host: new HostClient((name) => chrome.runtime.connectNative(name)),
   page: new PageClient(tabId),
-  memory: new SiteMemoryStore(),
+  memory: new SiteMemoryStore(tabId),
 });
 
 window.addEventListener("error", (event) => store.recordError(event.error ?? event.message));

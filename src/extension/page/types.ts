@@ -7,6 +7,8 @@ export type PageEvent = z.infer<typeof pageEventSchema>;
 
 export type PageCommand =
   | { readonly type: "read-details" }
+  | { readonly type: "prepare-capture" }
+  | { readonly type: "finish-capture" }
   | { readonly type: "start-picking" }
   | { readonly type: "stop-picking" }
   | { readonly type: "remove-marker"; readonly number: number }

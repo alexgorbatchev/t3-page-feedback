@@ -119,6 +119,32 @@ describe("sending", () => {
     });
   });
 
+  test("nothing is sent while another tab is in front", async () => {
+    services = {
+      ...services,
+      page: { ...services.page, requireVisible: () => Promise.reject(new FeedbackError("refused", "Another tab")) },
+    };
+    store = createStore();
+    await store.open();
+    store.setComment("Wrong total");
+    store.setHasScreenshot(false);
+    await store.send();
+    expect(sent).toEqual([]);
+    expect(store.getState()).toMatchObject({ phase: "ready", problem: "Another tab", comment: "Wrong total" });
+  });
+
+  test("a panel that was reloaded brings back what was not sent", async () => {
+    await store.open();
+    store.setComment("Half a thought");
+    store = createStore();
+    await store.open();
+    expect(store.getState().comment).toBe("Half a thought");
+    await store.send();
+    store = createStore();
+    await store.open();
+    expect(store.getState().comment).toBe("");
+  });
+
   test("repeating an unchanged send keeps its ID, and an edited one gets another", async () => {
     const ids: string[] = [];
     store = createStore({

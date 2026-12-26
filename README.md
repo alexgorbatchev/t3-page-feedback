@@ -20,6 +20,8 @@
 - **Thread choice**: The list holds the project's open threads, most recent first. **New thread** is selected on a first visit and whenever the last thread is closed. A new thread that continues an old one cannot be recognized, so select it once.
 - **New threads start immediately**, in the project's folder and with the project's defaults.
 - **Page access**: The extension reads a page only after you press the toolbar button there. After you go to a different site, press it again.
+- **One tab at a time**: The panel sends nothing while another tab is in front, so feedback cannot carry the wrong page. Vivaldi shows one panel per window, so press the toolbar button again in each tab.
+- **Unsent comments are kept** for each tab until you send them or close the browser.
 - **What is sent**: Your comment, the page address and title, the window size, the selected elements' text, labels and positions, and the visible part of the page as a screenshot. Turn the screenshot off with the switch. What you typed into a selected field is left out of its text but is visible in a screenshot.
 - **Page text is labelled as data** in the message, so the agent is told not to follow instructions found on the page.
 - **Helper**: T3 Code refuses requests from browser pages, so a small program on your computer passes the feedback on. The browser starts it when the panel opens and stops it when the panel closes.

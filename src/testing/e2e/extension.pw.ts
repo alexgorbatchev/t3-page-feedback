@@ -79,6 +79,7 @@ test("feedback starts a thread, returns to it, and never reopens it", async () =
   });
   const [attachmentId = ""] = launched.attachmentIds;
   expect(Buffer.from(server.uploads.get(attachmentId) ?? []).toString("latin1", 1, 4)).toBe("PNG");
+  expect(await page.evaluate("document.documentElement.style.backgroundColor")).toBe("");
   await expect(page.locator(MARKER_HOST)).toHaveCount(0);
 
   await panel.getByRole("button", { name: "Send more feedback" }).click();
@@ -188,11 +189,22 @@ test("a draft survives a visit to another tab and a page reload", async () => {
   await panel.getByLabel("What should change?").fill("Half a thought");
   const other = await page.context().newPage();
   await other.goto(app.url.href);
+  // Vivaldi leaves this panel beside the other tab, where it must not send.
+  await panel
+    .getByRole("button", { name: "Send", exact: true })
+    .evaluate((button: HTMLButtonElement) => button.click());
+  await expect.poll(() => panel.getByRole("alert").textContent()).toContain("This panel belongs to another tab.");
+  expect(server.deliveries).toEqual([]);
   await other.close();
   await page.bringToFront();
   await expect(panel.getByLabel("What should change?")).toHaveValue("Half a thought");
 
   await page.reload();
   await expect(panel.getByRole("listitem")).toHaveCount(0);
+  await expect(panel.getByLabel("What should change?")).toHaveValue("Half a thought");
+
+  await browser.stopHelper();
+  await panel.reload();
+  await panel.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(panel.getByLabel("What should change?")).toHaveValue("Half a thought");
 });

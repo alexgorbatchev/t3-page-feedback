@@ -1,4 +1,6 @@
+import type { ActionHandler } from "../types";
 import { PagePicker } from "./PagePicker";
+import { paintBackground } from "./paintBackground";
 import { readPageDetails } from "./readPageDetails";
 import type { PageCommand, PageEvent } from "./types";
 
@@ -10,11 +12,23 @@ export function connectPage(port: chrome.runtime.Port): void {
     (element) => post({ type: "picked", element }),
     () => post({ type: "picking-ended" }),
   );
-  port.onDisconnect.addListener(() => picker.destroy());
+  let finishCapture: ActionHandler = () => undefined;
+  port.onDisconnect.addListener(() => {
+    finishCapture();
+    picker.destroy();
+  });
   port.onMessage.addListener((command: PageCommand) => {
     switch (command.type) {
       case "read-details":
         post({ type: "details", details: readPageDetails(document) });
+        break;
+      case "prepare-capture":
+        finishCapture = paintBackground(document);
+        // The first frame is only about to be painted; by the second one it has been.
+        requestAnimationFrame(() => requestAnimationFrame(() => post({ type: "capture-ready" })));
+        break;
+      case "finish-capture":
+        finishCapture();
         break;
       case "start-picking":
         picker.start();

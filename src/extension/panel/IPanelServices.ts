@@ -21,6 +21,8 @@ export interface IPageListener {
 export interface IPageService {
   listen(listener: IPageListener): void;
   readDetails(): Promise<PageDetails>;
+  /** Fails unless the page is in front. Vivaldi keeps showing one tab's panel beside the other tabs. */
+  requireVisible(): Promise<void>;
   startPicking(): Promise<void>;
   stopPicking(): Promise<void>;
   removeMarker(number: number): Promise<void>;
@@ -32,6 +34,9 @@ export interface IPageService {
 export interface IMemoryService {
   read(origin: string): Promise<SiteMemory>;
   write(origin: string, memory: SiteMemory): Promise<void>;
+  /** The comment last written in this tab's panel and not sent yet. */
+  readDraft(): Promise<string>;
+  writeDraft(comment: string): Promise<void>;
 }
 
 export type PanelEnvironment = {

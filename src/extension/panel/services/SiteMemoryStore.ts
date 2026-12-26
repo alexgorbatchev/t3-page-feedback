@@ -8,8 +8,14 @@ function keyFor(origin: string): string {
   return `site:${origin}`;
 }
 
-/** Remembers, in this browser only, where feedback about each site went last. */
+/** Remembers, in this browser only, where feedback about each site went last, and what is not sent yet. */
 export class SiteMemoryStore implements IMemoryService {
+  readonly #draftKey: string;
+
+  constructor(tabId: number) {
+    this.#draftKey = `draft:${tabId}`;
+  }
+
   async read(origin: string): Promise<SiteMemory> {
     const key = keyFor(origin);
     const saved = await chrome.storage.local.get(key);
@@ -19,5 +25,15 @@ export class SiteMemoryStore implements IMemoryService {
 
   async write(origin: string, memory: SiteMemory): Promise<void> {
     await chrome.storage.local.set({ [keyFor(origin)]: memory });
+  }
+
+  // Drafts stay in memory and end with the browser session, as tab IDs do.
+  async readDraft(): Promise<string> {
+    const saved = await chrome.storage.session.get(this.#draftKey);
+    return z.string().catch("").parse(saved[this.#draftKey]);
+  }
+
+  async writeDraft(comment: string): Promise<void> {
+    await chrome.storage.session.set({ [this.#draftKey]: comment });
   }
 }
