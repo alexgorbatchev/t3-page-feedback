@@ -32,17 +32,17 @@ storybook:
     bun run --bun storybook dev --port 6006
 
 fmt:
-    bun run --bun oxfmt --config oxfmt.config.ts .
+    bun fmt --no-script --config oxfmt.config.ts .
 
 fmt-check:
-    bun run --bun oxfmt --config oxfmt.config.ts --check .
+    bun fmt --no-script --config oxfmt.config.ts --check .
     just --fmt --check
 
 lint:
-    bun run --bun oxlint --config oxlint.config.ts --deny-warnings .
+    bun lint --no-script --config oxlint.config.ts --deny-warnings .
 
 typecheck:
-    node_modules/@typescript/native/bin/tsc --noEmit
+    bun check --no-script
 
 unused:
     bun run --bun ts-unused check tsconfig.json
