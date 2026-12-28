@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { Meta, StoryObj } from "storybook-react-rsbuild";
 import { expect, fn, userEvent } from "storybook/test";
 import { ElementList } from "../ElementList";
 import { fixture_elements } from "./fixtures";

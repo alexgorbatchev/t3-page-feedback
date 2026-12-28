@@ -14,7 +14,7 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["bun", "chrome", "vite/client"]
+    "types": ["bun", "chrome", "@rsbuild/core/types"]
   },
   "include": ["src", "*.ts", ".storybook/**/*.ts", ".storybook/**/*.tsx"]
 }
