@@ -1,5 +1,5 @@
 import { DensityProvider, ThemeProvider } from "@alexgorbatchev/shadcn";
-import type { Preview } from "storybook-react-rsbuild";
+import type { Preview } from "@storybook/react";
 import "../src/extension/panel/styles.css";
 
 const preview: Preview = {

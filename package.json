@@ -26,12 +26,12 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@alexgorbatchev/bun-browser-test": "github:alexgorbatchev/bun-browser-test#fd28bc2e88a9560bdabc3e4349984be032ccabcb",
     "@alexgorbatchev/storybook-test-runner-bun": "1.1.6",
     "@alexgorbatchev/typescript-ai-policy": "github:alexgorbatchev/typescript-ai-policy#c89246c09538b25e177d9184fa3a92d932f66615",
     "@happy-dom/global-registrator": "^21.0.4",
     "@playwright/test": "1.66.1",
-    "@rsbuild/core": "^2.3.10",
-    "@rsbuild/plugin-react": "^2.1.1",
+    "@storybook/react": "11.1.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/bun": "^1.5.0",
     "@types/chrome": "^0.3.10",
@@ -41,7 +41,6 @@
     "monocart-coverage-reports": "2.13.2",
     "playwright": "1.66.1",
     "storybook": "^11.1.0",
-    "storybook-react-rsbuild": "^4.1.0",
     "tailwindcss": "^4.3.5",
     "ts-unused": "github:alexgorbatchev/ts-unused#9b2bb29d2ab3f9e354f13c7186b76ae0321e740c",
     "typescript": "npm:@typescript/typescript6@^6.0.2"
